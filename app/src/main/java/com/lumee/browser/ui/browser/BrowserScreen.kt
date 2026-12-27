@@ -533,7 +533,7 @@ fun BrowserScreen(
                         addressBar()
                     }
                     BrowserBottomBar(
-                        canGoBack = activeTab.canGoBack || !activeTab.isHomePage,
+                        canGoBack = !activeTab.isHomePage && activeTab.canGoBack,
                         canGoForward = activeTab.canGoForward,
                         tabCount = tabs.count { it.isPrivate == activeTab.isPrivate },
                         isPrivate = activeTab.isPrivate,

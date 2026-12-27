@@ -1112,5 +1112,83 @@ class LumeeUiAndDatabaseTest {
         assertFalse(inSearchMode)
         assertEquals("kotlin", query)
         composeTestRule.onNodeWithText("example.com").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back").assertIsEnabled()
+    }
+
+    @Test
+    fun browserToolbarBackButtonDisabledWhenNoPreviousWebHistory() {
+        val rootWebTab = BrowserTab(
+            id = "w2",
+            url = "https://www.bing.com/search?q=Python",
+            title = "Python - Search",
+            isHomePage = false,
+            canGoBack = false
+        )
+
+        composeTestRule.setContent {
+            LumeeTheme(themeMode = ThemeMode.GREY) {
+                BrowserScreen(
+                    settings = BrowserSettings(themeMode = ThemeMode.GREY, compactToolbar = true),
+                    tabs = listOf(rootWebTab),
+                    activeTab = rootWebTab,
+                    isBookmarked = false,
+                    shortcuts = emptyList(),
+                    shortcutEditorState = ShortcutEditorState(),
+                    isSearchMode = false,
+                    addressQuery = "",
+                    suggestions = emptyList(),
+                    isLoadingRemoteSuggestions = false,
+                    isVoiceSearchAvailable = false,
+                    isMenuOpen = false,
+                    hasActivePrompt = false,
+                    isScrollToolbarVisible = true,
+                    isSearchPickerExpanded = false,
+                    sessionProvider = { null },
+                    onCapturePreview = { _, _ -> },
+                    onEnsureToolbarVisible = {},
+                    onEnterSearchMode = {},
+                    onExitSearchMode = {},
+                    onAddressQueryChanged = {},
+                    onClearAddressQuery = {},
+                    onSubmitAddress = {},
+                    onAiAssistantClick = {},
+                    onVoiceSearchClick = {},
+                    onGoBack = {},
+                    onGoForward = {},
+                    onReload = {},
+                    onStopLoading = {},
+                    onGoHome = {},
+                    onOpenUrl = {},
+                    onOpenNewTab = {},
+                    onOpenPrivateTab = {},
+                    onToggleBookmark = {},
+                    onToggleDesktopMode = {},
+                    onChangeZoom = {},
+                    onShareUrl = { _, _ -> },
+                    onCopyUrl = {},
+                    onOpenTabs = {},
+                    onOpenBookmarks = {},
+                    onOpenHistory = {},
+                    onOpenDownloads = {},
+                    onOpenSettings = {},
+                    onOpenFrequentlyVisited = {},
+                    onOpenRecentlyVisited = {},
+                    onOpenMenu = {},
+                    onDismissMenu = {},
+                    onToggleMenuSearchPicker = {},
+                    onSelectSearchEngine = {},
+                    onOpenAddShortcut = {},
+                    onOpenEditShortcut = {},
+                    onRequestDeleteShortcut = {},
+                    onSaveNewShortcut = { _, _ -> },
+                    onSaveEditedShortcut = { _, _, _ -> },
+                    onConfirmDeleteShortcut = {},
+                    onDismissShortcutDialogs = {},
+                    onMoveShortcut = { _, _ -> }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Back").assertIsNotEnabled()
     }
 }

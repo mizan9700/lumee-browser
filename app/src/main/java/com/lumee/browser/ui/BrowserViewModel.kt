@@ -412,7 +412,9 @@ class BrowserViewModel @Inject constructor(
     fun dismissPrompt() = promptBus.dismissPrompt()
     fun dismissContextMenu() = promptBus.dismissContextMenu()
 
-    fun goBack() = activeTab.value?.let { navigationController.goBack(it.id) }
+    fun goBack() {
+        activeTab.value?.let { navigationController.goBack(it.id) }
+    }
     fun goForward() = activeTab.value?.let { navigationController.goForward(it.id) }
     fun reload() = activeTab.value?.let { navigationController.reload(it.id) }
     fun stopLoading() = activeTab.value?.let { navigationController.stopLoading(it.id) }
@@ -595,16 +597,6 @@ class BrowserViewModel @Inject constructor(
 
     fun setPageZoomPercent(percent: Int) {
         viewModelScope.launch { settingsRepo.setPageZoomPercent(percent) }
-    }
-
-    fun hasLiveParentTabForActive(): Boolean {
-        val active = activeTab.value ?: return false
-        return navigationController.hasSameModeLiveParentTab(active.id)
-    }
-
-    fun exitSearchModeAndNavigateBack(): Boolean {
-        exitSearchMode()
-        return navigationController.navigateBackAfterEditing()
     }
 
     fun handleAndroidBackPressed(): Boolean {

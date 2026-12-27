@@ -531,8 +531,7 @@ private fun LumeeRootHost(
             isCurrentRouteBrowser = currentRoute == LumeeRoute.BROWSER,
             isFullScreen = activeTab?.isFullScreen == true,
             isHomePage = activeTab?.isHomePage != false,
-            canGoBackInWebViewHistory = activeTab?.canGoBack == true,
-            hasLiveParentTab = browserViewModel.hasLiveParentTabForActive()
+            canGoBackInWebViewHistory = activeTab?.canGoBack == true
         )
     )
 
@@ -559,24 +558,26 @@ private fun LumeeRootHost(
             }
             BackNavigationAction.HIDE_KEYBOARD_ONLY -> {
                 // First Back while IME is visible closes ONLY the keyboard,
-                // preserving address bar editing, typed query, and suggestions.
+                // keeping address editing, typed query, suggestions, and webpage intact.
                 hideSoftInputOnly(rootView, keyboardController)
+            }
+            BackNavigationAction.EXIT_ADDRESS_EDIT_ONLY -> {
+                // Second Back (or First Back with keyboard already hidden) exits editing,
+                // clears focus, closes suggestions, restores toolbar, and stays on current page.
+                hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
+                browserViewModel.exitSearchMode()
             }
             BackNavigationAction.EXIT_SUBSCREEN_TO_BROWSER -> {
                 hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
                 currentRoute = LumeeRoute.BROWSER
             }
-            BackNavigationAction.EXIT_ADDRESS_EDIT_AND_NAVIGATE_BACK -> {
-                // Second Back (or First Back when keyboard is already hidden) exits editing
-                // cleanly and navigates backward one step if history exists.
-                hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
-                browserViewModel.exitSearchModeAndNavigateBack()
-            }
             BackNavigationAction.EXIT_FULLSCREEN,
-            BackNavigationAction.NAVIGATE_WEB_BACK,
-            BackNavigationAction.CLOSE_CHILD_TAB,
-            BackNavigationAction.GO_TO_LUMEE_HOME -> {
+            BackNavigationAction.NAVIGATE_WEB_BACK -> {
                 browserViewModel.handleAndroidBackPressed()
+            }
+            BackNavigationAction.REMAIN_ON_CURRENT_PAGE -> {
+                // GeckoView has no previous entry: remain on the current webpage
+                // without forcing Lumee Home, closing the tab, or exiting the app.
             }
             BackNavigationAction.CONTROLLED_HOME_BACK -> {
                 val now = SystemClock.uptimeMillis()

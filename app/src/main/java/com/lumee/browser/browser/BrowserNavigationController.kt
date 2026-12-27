@@ -90,14 +90,11 @@ class BrowserNavigationController @Inject constructor(
         }
     }
 
-    fun goBack(tabId: String) {
-        val tab = tabManager.getTab(tabId) ?: return
-        if (tab.isHomePage) return
-        if (tab.canGoBack) {
-            sessionManager.getExistingSession(tabId)?.goBack()
-        } else {
-            goHome(tabId)
-        }
+    fun goBack(tabId: String): Boolean {
+        val tab = tabManager.getTab(tabId) ?: return false
+        if (tab.isHomePage || !tab.canGoBack) return false
+        sessionManager.getExistingSession(tabId)?.goBack()
+        return true
     }
 
     fun goForward(tabId: String) {
@@ -139,30 +136,6 @@ class BrowserNavigationController @Inject constructor(
         tabManager.updateTab(tabId) { it.copy(isFullScreen = false) }
     }
 
-    fun hasSameModeLiveParentTab(tabId: String): Boolean {
-        val active = tabManager.getTab(tabId) ?: return false
-        val parentId = active.parentTabId ?: return false
-        val parent = tabManager.getTab(parentId) ?: return false
-        return parent.isPrivate == active.isPrivate
-    }
-
-    fun navigateBackAfterEditing(): Boolean {
-        val active = tabManager.getActiveTab() ?: return false
-        if (active.isFullScreen) {
-            exitFullScreen(active.id)
-            return true
-        }
-        if (!active.isHomePage) {
-            if (active.canGoBack) {
-                goBack(active.id)
-            } else {
-                goHome(active.id)
-            }
-            return true
-        }
-        return false
-    }
-
     fun handleAndroidBackPressed(): Boolean {
         if (promptBus.activePrompt.value != null) {
             promptBus.dismissPrompt()
@@ -176,12 +149,12 @@ class BrowserNavigationController @Inject constructor(
         val action = BackNavigationCoordinator.resolve(
             BackNavigationState(
                 hasActiveDialogOrSheet = false,
+                isKeyboardVisible = false,
                 isAddressBarEditing = false,
                 isCurrentRouteBrowser = true,
                 isFullScreen = active.isFullScreen,
                 isHomePage = active.isHomePage,
-                canGoBackInWebViewHistory = active.canGoBack,
-                hasLiveParentTab = hasSameModeLiveParentTab(active.id)
+                canGoBackInWebViewHistory = active.canGoBack
             )
         )
         return when (action) {
@@ -189,18 +162,7 @@ class BrowserNavigationController @Inject constructor(
                 exitFullScreen(active.id)
                 true
             }
-            BackNavigationAction.NAVIGATE_WEB_BACK -> {
-                goBack(active.id)
-                true
-            }
-            BackNavigationAction.CLOSE_CHILD_TAB -> {
-                tabManager.closeTab(active.id)
-                true
-            }
-            BackNavigationAction.GO_TO_LUMEE_HOME -> {
-                goHome(active.id)
-                true
-            }
+            BackNavigationAction.NAVIGATE_WEB_BACK -> goBack(active.id)
             else -> false
         }
     }
