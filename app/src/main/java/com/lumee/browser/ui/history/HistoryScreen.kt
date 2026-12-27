@@ -1,5 +1,6 @@
 package com.lumee.browser.ui.history
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,11 @@ import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
+import com.lumee.browser.ui.components.LumeeTopBar
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
 import com.lumee.browser.ui.theme.LumeeLogoMark
+import com.lumee.browser.ui.theme.lumeePressScale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -33,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -44,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -81,28 +88,28 @@ fun HistoryScreen(
     }
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("History") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    if (historyEntries.isNotEmpty()) {
-                        IconButton(onClick = { showClearRangeDialog = true }) {
-                            Icon(Icons.Rounded.DateRange, contentDescription = "Delete by date range")
+    val glass = LocalLumeeGlassPalette.current
+
+    LumeeAmbientBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                LumeeTopBar(
+                    title = "History",
+                    onBack = onBack,
+                    actions = {
+                        if (historyEntries.isNotEmpty()) {
+                            IconButton(onClick = { showClearRangeDialog = true }) {
+                                Icon(Icons.Rounded.DateRange, contentDescription = "Delete by date range")
+                            }
+                            IconButton(onClick = { showClearAllConfirm = true }) {
+                                Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear all history")
+                            }
                         }
-                        IconButton(onClick = { showClearAllConfirm = true }) {
-                            Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear all history")
-                        }
                     }
-                }
-            )
-        }
-    ) { padding ->
+                )
+            }
+        ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -158,18 +165,19 @@ fun HistoryScreen(
                             )
                         }
                         items(entries, key = { it.id }) { entry ->
-                            Card(
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .lumeePressScale(pressedScale = 0.985f)
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         onOpenUrl(entry.url)
                                         onBack()
                                     },
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                )
+                                color = glass.cardFill,
+                                border = BorderStroke(0.8.dp, glass.glassBorder),
+                                shadowElevation = 1.dp
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -212,6 +220,7 @@ fun HistoryScreen(
                 }
             }
         }
+    }
     }
 
     if (showClearRangeDialog) {

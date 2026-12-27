@@ -139,7 +139,12 @@ fun LumeeTheme(
         }
     }
 
-    CompositionLocalProvider(LocalLumeeThemeMode provides effectiveMode) {
+    val glassPalette = buildLumeeGlassPalette(effectiveMode, accentColorPreset)
+
+    CompositionLocalProvider(
+        LocalLumeeThemeMode provides effectiveMode,
+        LocalLumeeGlassPalette provides glassPalette
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = LumeeTypography,

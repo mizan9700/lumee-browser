@@ -95,6 +95,8 @@ import com.lumee.browser.ui.components.LumeeTopBar
 import com.lumee.browser.ui.components.SettingsCategory
 import com.lumee.browser.ui.components.SettingsRow
 import com.lumee.browser.ui.components.SettingsToggleRow
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
 import kotlin.math.roundToInt
 
 private enum class SettingsDialog {
@@ -156,61 +158,56 @@ fun SettingsScreen(
     onSetPageZoom: (Int) -> Unit,
     onSetLinkOpeningBehavior: (LinkOpeningBehavior) -> Unit,
     onOpenDownloads: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenTabs: () -> Unit = {},
     onBack: () -> Unit
 ) {
     var activeDialog by remember { mutableStateOf<SettingsDialog?>(null) }
+    val glass = LocalLumeeGlassPalette.current
 
     fun matches(vararg terms: String): Boolean {
         if (searchQuery.isBlank()) return true
         return terms.any { it.contains(searchQuery.trim(), ignoreCase = true) }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            LumeeTopBar(title = "Settings", onBack = onBack)
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    placeholder = { Text("Search settings") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearchQueryChange("") }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search")
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                )
+    LumeeAmbientBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                LumeeTopBar(title = "Settings", onBack = onBack)
             }
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                item {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        placeholder = { Text("Search settings") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { onSearchQueryChange("") }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
+                }
 
             // GENERAL
             val showGeneral = matches("Default Search Engine", "Homepage", "Startup Behavior", "New Tab Behavior", "Language", "General")
             if (showGeneral) {
                 item {
                     SettingsCategory(title = "GENERAL") {
-                        if (matches("Default Search Engine", "Google", "Yahoo", "Bing", "DuckDuckGo", "General")) {
-                            SettingsRow(
-                                icon = Icons.Rounded.Search,
-                                title = "Default Search Engine",
-                                subtitle = settings.selectedSearchEngine.displayName,
-                                onClick = { activeDialog = SettingsDialog.SEARCH_ENGINE }
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        }
                         if (matches("Homepage", "Home", "General")) {
                             SettingsRow(
                                 icon = Icons.Rounded.Home,
@@ -252,11 +249,11 @@ fun SettingsScreen(
                 }
             }
 
-            // SEARCH SETTINGS
-            val showSearchSettings = matches("Search Settings", "Search Suggestions", "History Suggestions", "Bookmark Suggestions", "Clear Recent Searches", "Default Search Engine", "Visual Search")
+            // SEARCH ENGINE
+            val showSearchSettings = matches("Search Engine", "Search Settings", "Search Suggestions", "History Suggestions", "Bookmark Suggestions", "Clear Recent Searches", "Default Search Engine", "Visual Search")
             if (showSearchSettings) {
                 item {
-                    SettingsCategory(title = "SEARCH SETTINGS") {
+                    SettingsCategory(title = "SEARCH ENGINE") {
                         if (matches("Default Search Engine", "Search Settings")) {
                             SettingsRow(
                                 icon = Icons.Rounded.Search,
@@ -571,12 +568,57 @@ fun SettingsScreen(
                 }
             }
 
-            // BROWSING
-            val showBrowsing = matches("Desktop Site", "Default Zoom", "Downloads Location", "Link Opening Preferences", "Browsing")
+            // DOWNLOADS
+            val showDownloads = matches("Downloads", "Downloads Location", "Download Manager", "Browsing")
+            if (showDownloads) {
+                item {
+                    SettingsCategory(title = "DOWNLOADS") {
+                        SettingsRow(
+                            icon = Icons.Rounded.Folder,
+                            title = "Downloads Location",
+                            subtitle = "${settings.downloadsLocationLabel} • View Dashboard & Speed Meter",
+                            onClick = onOpenDownloads
+                        )
+                    }
+                }
+            }
+
+            // HISTORY
+            val showHistorySection = matches("History", "Browsing History", "Clear History")
+            if (showHistorySection) {
+                item {
+                    SettingsCategory(title = "HISTORY") {
+                        SettingsRow(
+                            icon = Icons.Rounded.History,
+                            title = "Browsing History",
+                            subtitle = "View chronological history, search, or clear entries",
+                            onClick = onOpenHistory
+                        )
+                    }
+                }
+            }
+
+            // TABS
+            val showTabsSection = matches("Tabs", "Tab Switcher", "Restore Tabs", "Private Tab")
+            if (showTabsSection) {
+                item {
+                    SettingsCategory(title = "TABS") {
+                        SettingsRow(
+                            icon = Icons.Rounded.Tab,
+                            title = "Tab Switcher",
+                            subtitle = "Manage Normal and isolated Private browsing tabs",
+                            onClick = onOpenTabs
+                        )
+                    }
+                }
+            }
+
+            // ADVANCED SETTINGS
+            val showBrowsing = matches("Advanced Settings", "Desktop Site", "Default Zoom", "Link Opening Preferences", "Browsing")
             if (showBrowsing) {
                 item {
-                    SettingsCategory(title = "BROWSING") {
-                        if (matches("Desktop Site", "Browsing")) {
+                    SettingsCategory(title = "ADVANCED SETTINGS") {
+                        if (matches("Desktop Site", "Advanced Settings", "Browsing")) {
                             SettingsToggleRow(
                                 icon = Icons.Rounded.DesktopWindows,
                                 title = "Desktop Site",
@@ -586,7 +628,7 @@ fun SettingsScreen(
                             )
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                         }
-                        if (matches("Default Zoom", "Zoom", "Browsing")) {
+                        if (matches("Default Zoom", "Zoom", "Advanced Settings", "Browsing")) {
                             SettingsRow(
                                 icon = Icons.Rounded.ZoomIn,
                                 title = "Default Zoom",
@@ -595,16 +637,7 @@ fun SettingsScreen(
                             )
                             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                         }
-                        if (matches("Downloads Location", "Downloads", "Browsing")) {
-                            SettingsRow(
-                                icon = Icons.Rounded.Folder,
-                                title = "Downloads Location",
-                                subtitle = "${settings.downloadsLocationLabel} • View Dashboard & History",
-                                onClick = onOpenDownloads
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                        }
-                        if (matches("Link Opening Preferences", "External", "Browsing")) {
+                        if (matches("Link Opening Preferences", "External", "Advanced Settings", "Browsing")) {
                             SettingsRow(
                                 icon = Icons.Rounded.Link,
                                 title = "Link Opening Preferences",
@@ -684,6 +717,7 @@ fun SettingsScreen(
 
             item { Spacer(modifier = Modifier.height(28.dp)) }
         }
+    }
     }
 
     when (activeDialog) {

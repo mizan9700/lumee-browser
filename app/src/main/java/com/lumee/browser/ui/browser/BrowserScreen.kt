@@ -78,9 +78,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.lumee.browser.ui.theme.PrivateAccent
 import com.lumee.browser.browser.VisualSearchUploadSession
+import com.lumee.browser.data.local.db.entities.HistoryEntity
 import com.lumee.browser.data.local.db.entities.ShortcutEntity
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
+import com.lumee.browser.ui.theme.PrivateAccent
 import com.lumee.browser.data.model.AddressSuggestion
 import com.lumee.browser.data.model.BrowserSettings
 import com.lumee.browser.data.model.BrowserTab
@@ -163,7 +166,9 @@ fun BrowserScreen(
     onConfirmDeleteShortcut: () -> Unit,
     onDismissShortcutDialogs: () -> Unit,
     onMoveShortcut: (Int, Int) -> Unit,
-    onLocalOverlayVisibilityChanged: (Boolean) -> Unit = {}
+    onLocalOverlayVisibilityChanged: (Boolean) -> Unit = {},
+    frequentHistory: List<HistoryEntity> = emptyList(),
+    recentHistory: List<HistoryEntity> = emptyList()
 ) {
     var urlSelection by remember { mutableStateOf(TextRange(0)) }
     val urlTextFieldValue = remember(addressQuery, urlSelection) {
@@ -261,10 +266,11 @@ fun BrowserScreen(
         }
     }
 
+    val glass = LocalLumeeGlassPalette.current
     val barContainerColor = if (activeTab.isPrivate) {
-        PrivateBarDark
+        glass.privateOverlayTint
     } else {
-        MaterialTheme.colorScheme.surface
+        glass.barFill
     }
     val barContentColor = if (activeTab.isPrivate) {
         Color.White
@@ -356,68 +362,93 @@ fun BrowserScreen(
             fadeOut(animationSpec = tween(160))
     } else ExitTransition.None
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .let { mod -> if (activeTab.isFullScreen) mod else mod.safeDrawingPadding() }
-    ) {
-        if (!activeTab.isFullScreen && (isSearchMode || activeTab.isHomePage || settings.toolbarPosition == ToolbarPosition.TOP)) {
-            AnimatedVisibility(
-                visible = shouldShowTopToolbar,
-                enter = topEnter,
-                exit = topExit
+    val contentContainer: @Composable (@Composable () -> Unit) -> Unit = { inner ->
+        if (activeTab.isHomePage || isSearchMode) {
+            LumeeAmbientBackground(
+                isPrivate = activeTab.isPrivate,
+                modifier = Modifier.fillMaxSize()
             ) {
-                addressBar()
+                inner()
+            }
+        } else {
+            // Keep opaque neutral surface strictly behind GeckoView so webpage rendering is untouched.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                inner()
             }
         }
+    }
 
-        Box(
+    contentContainer {
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .let { mod -> if (activeTab.isFullScreen) mod else mod.safeDrawingPadding() }
         ) {
-            if (isSearchMode) {
-                SearchSuggestionsPanel(
-                    query = addressQuery,
-                    searchEngine = settings.selectedSearchEngine,
-                    suggestions = suggestions,
-                    isLoadingRemote = isLoadingRemoteSuggestions,
-                    highlightedIndex = highlightedSuggestionIndex,
-                    isPrivate = activeTab.isPrivate,
-                    onSelectSuggestion = { suggestion ->
-                        submitAndDismiss(suggestion.navigationInput)
-                    },
-                    onFillQuery = { text ->
-                        urlSelection = TextRange(text.length)
-                        onAddressQueryChanged(text)
-                    },
-                    onDeleteRecentSearch = onDeleteRecentSearch,
-                    onClearAllRecentSearches = onClearAllRecentSearches,
-                    onConfirmDialogVisibilityChanged = { isSuggestionDialogOpen = it },
-                    onSubmitQuery = { query -> submitAndDismiss(query) }
-                )
-            } else if (activeTab.isHomePage) {
-                HomeScreen(
-                    isPrivate = activeTab.isPrivate,
-                    searchEngine = settings.selectedSearchEngine,
-                    shortcuts = shortcuts,
-                    editorState = shortcutEditorState,
-                    isVoiceSearchAvailable = isVoiceSearchAvailable,
-                    onFocusSearchBar = { startSearch("") },
-                    onVoiceSearchClick = onVoiceSearchClick,
-                    onVisualSearchClick = onVisualSearchClick,
-                    onOpenUrl = onOpenUrl,
-                    onOpenAddShortcut = onOpenAddShortcut,
-                    onOpenEditShortcut = onOpenEditShortcut,
-                    onRequestDeleteShortcut = onRequestDeleteShortcut,
-                    onSaveNewShortcut = onSaveNewShortcut,
-                    onSaveEditedShortcut = onSaveEditedShortcut,
-                    onConfirmDeleteShortcut = onConfirmDeleteShortcut,
-                    onDismissShortcutDialogs = onDismissShortcutDialogs,
-                    onMoveShortcut = onMoveShortcut
-                )
-            } else {
+            if (!activeTab.isFullScreen && (isSearchMode || activeTab.isHomePage || settings.toolbarPosition == ToolbarPosition.TOP)) {
+                AnimatedVisibility(
+                    visible = shouldShowTopToolbar,
+                    enter = topEnter,
+                    exit = topExit
+                ) {
+                    addressBar()
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                if (isSearchMode) {
+                    SearchSuggestionsPanel(
+                        query = addressQuery,
+                        searchEngine = settings.selectedSearchEngine,
+                        suggestions = suggestions,
+                        isLoadingRemote = isLoadingRemoteSuggestions,
+                        highlightedIndex = highlightedSuggestionIndex,
+                        isPrivate = activeTab.isPrivate,
+                        onSelectSuggestion = { suggestion ->
+                            submitAndDismiss(suggestion.navigationInput)
+                        },
+                        onFillQuery = { text ->
+                            urlSelection = TextRange(text.length)
+                            onAddressQueryChanged(text)
+                        },
+                        onDeleteRecentSearch = onDeleteRecentSearch,
+                        onClearAllRecentSearches = onClearAllRecentSearches,
+                        onConfirmDialogVisibilityChanged = { isSuggestionDialogOpen = it },
+                        onSubmitQuery = { query -> submitAndDismiss(query) }
+                    )
+                } else if (activeTab.isHomePage) {
+                    HomeScreen(
+                        isPrivate = activeTab.isPrivate,
+                        searchEngine = settings.selectedSearchEngine,
+                        shortcuts = shortcuts,
+                        editorState = shortcutEditorState,
+                        isVoiceSearchAvailable = isVoiceSearchAvailable,
+                        onFocusSearchBar = { startSearch("") },
+                        onVoiceSearchClick = onVoiceSearchClick,
+                        onVisualSearchClick = onVisualSearchClick,
+                        onOpenUrl = onOpenUrl,
+                        onOpenAddShortcut = onOpenAddShortcut,
+                        onOpenEditShortcut = onOpenEditShortcut,
+                        onRequestDeleteShortcut = onRequestDeleteShortcut,
+                        onSaveNewShortcut = onSaveNewShortcut,
+                        onSaveEditedShortcut = onSaveEditedShortcut,
+                        onConfirmDeleteShortcut = onConfirmDeleteShortcut,
+                        onDismissShortcutDialogs = onDismissShortcutDialogs,
+                        onMoveShortcut = onMoveShortcut,
+                        aiAssistantEnabled = settings.aiAssistantEnabled,
+                        aiAssistantProvider = settings.aiAssistantProvider,
+                        onAiAssistantClick = onAiAssistantClick,
+                        frequentHistory = frequentHistory,
+                        recentHistory = recentHistory
+                    )
+                } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (activeVisualSearch != null && activeVisualSearch.tabId == activeTab.id) {
                         VisualSearchGuidanceBanner(
@@ -546,6 +577,7 @@ fun BrowserScreen(
                 }
             }
         }
+    }
     }
 
     if (isMenuOpen) {

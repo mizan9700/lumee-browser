@@ -53,7 +53,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.lumee.browser.data.local.db.entities.ShortcutEntity
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
 import com.lumee.browser.ui.theme.PrivateAccent
+import com.lumee.browser.ui.theme.lumeePressScale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -69,10 +71,22 @@ fun ShortcutCard(
 ) {
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val glass = LocalLumeeGlassPalette.current
 
     val baseModifier = modifier
         .offset { IntOffset(dragOffsetX.roundToInt(), dragOffsetY.roundToInt()) }
-        .clip(RoundedCornerShape(16.dp))
+        .lumeePressScale(pressedScale = 0.94f)
+        .clip(RoundedCornerShape(18.dp))
+        .background(if (isPrivate) Color(0xA622183C) else glass.cardFill)
+        .border(
+            width = if (isReorderMode) 1.2.dp else 0.8.dp,
+            color = when {
+                isReorderMode -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                isPrivate -> PrivateAccent.copy(alpha = 0.25f)
+                else -> glass.glassBorder
+            },
+            shape = RoundedCornerShape(18.dp)
+        )
         .let { mod ->
             if (isReorderMode) {
                 mod.pointerInput(shortcut.id) {
@@ -104,16 +118,7 @@ fun ShortcutCard(
                 )
             }
         }
-        .then(
-            if (isReorderMode) {
-                Modifier.border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(16.dp)
-                )
-            } else Modifier
-        )
-        .padding(vertical = 8.dp, horizontal = 4.dp)
+        .padding(vertical = 10.dp, horizontal = 4.dp)
 
     Column(
         modifier = baseModifier,
@@ -144,11 +149,19 @@ fun AddShortcutTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalLumeeGlassPalette.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .lumeePressScale(pressedScale = 0.94f)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isPrivate) Color(0x8C22183C) else glass.cardFill.copy(alpha = 0.72f))
+            .border(
+                width = 0.8.dp,
+                color = if (isPrivate) PrivateAccent.copy(alpha = 0.28f) else glass.glassBorder,
+                shape = RoundedCornerShape(18.dp)
+            )
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
+            .padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(

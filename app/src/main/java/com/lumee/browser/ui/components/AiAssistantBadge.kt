@@ -4,11 +4,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +27,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lumee.browser.data.model.AiAssistantProvider
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.lumeePressScale
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -39,11 +43,19 @@ fun AiAssistantLauncherButton(
     val visualSize = if (compact) 31.dp else 38.dp
     val iconSize = if (compact) 17.dp else 21.dp
     val hitSize = if (compact) 40.dp else 44.dp
+    val interactionSource = remember { MutableInteractionSource() }
+    val glass = LocalLumeeGlassPalette.current
     Box(
         modifier = modifier
             .size(hitSize)
+            .lumeePressScale(interactionSource = interactionSource, pressedScale = 0.92f)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
             .semantics { contentDescription = "Open ${provider.displayName}" },
         contentAlignment = Alignment.Center
     ) {
@@ -52,13 +64,13 @@ fun AiAssistantLauncherButton(
                 .size(visualSize)
                 .clip(CircleShape)
                 .background(
-                    if (isPrivate) Color(0xFF2D214F)
-                    else Color(provider.accentHex).copy(alpha = 0.11f)
+                    if (isPrivate) Color(0xCC2D214F)
+                    else glass.floatingFill
                 )
                 .border(
-                    width = 0.8.dp,
+                    width = 0.9.dp,
                     color = if (isPrivate) Color(0xFFC084FC).copy(alpha = 0.45f)
-                    else Color(provider.accentHex).copy(alpha = 0.35f),
+                    else Color(provider.accentHex).copy(alpha = 0.42f),
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center

@@ -1,7 +1,9 @@
 package com.lumee.browser.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,30 +17,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.lumee.browser.data.model.ThemeMode
-import com.lumee.browser.ui.theme.LocalLumeeThemeMode
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
 import com.lumee.browser.ui.theme.PrivateAccent
-import com.lumee.browser.ui.theme.PrivateBarDark
+import com.lumee.browser.ui.theme.lumeePressScale
 
 /**
- * Consistent 4-action bottom navigation bar shown across BOTH the Lumee Home Screen
- * and active web pages: Back, Forward, Home, and Tabs Switcher.
+ * Floating translucent glass capsule navigation bar shown cleanly across BOTH
+ * the Lumee Home Screen and active web pages: Back, Forward, Home, and Tabs Switcher.
  */
 @Composable
 fun BrowserBottomBar(
@@ -53,30 +53,27 @@ fun BrowserBottomBar(
     onOpenTabs: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val themeMode = LocalLumeeThemeMode.current
-    val isDarkSurface = MaterialTheme.colorScheme.background.luminance() < 0.35f
-    val barBg = when {
-        isPrivate -> PrivateBarDark
-        themeMode == ThemeMode.GREY -> MaterialTheme.colorScheme.surface
-        isDarkSurface -> MaterialTheme.colorScheme.surface
-        themeMode == ThemeMode.ORANGE -> Color(0xFFFCE8D5)
-        else -> Color(0xFFF1F7FF) // Light theme soft-blue bar consistent across Home & Web
-    }
+    val glass = LocalLumeeGlassPalette.current
+    val dockFill = if (isPrivate) glass.privateOverlayTint else glass.floatingFill
+    val dockBorder = if (isPrivate) PrivateAccent.copy(alpha = 0.34f) else glass.glassBorder
     val barFg = if (isPrivate) Color.White else MaterialTheme.colorScheme.onSurface
     val barHeight = if (compact) 48.dp else 54.dp
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = barBg,
-        contentColor = barFg,
-        tonalElevation = 2.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = if (isPrivate) PrivateAccent.copy(alpha = 0.2f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-            )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = dockFill,
+            contentColor = barFg,
+            border = BorderStroke(1.dp, dockBorder),
+            shadowElevation = 6.dp,
+            tonalElevation = 1.dp
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -85,33 +82,47 @@ fun BrowserBottomBar(
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val backInteraction = remember { MutableInteractionSource() }
                 IconButton(
                     onClick = onBack,
                     enabled = canGoBack,
-                    modifier = Modifier.size(44.dp)
+                    interactionSource = backInteraction,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .lumeePressScale(backInteraction, pressedScale = 0.90f)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = if (canGoBack) barFg else barFg.copy(alpha = 0.32f),
+                        tint = if (canGoBack) barFg else barFg.copy(alpha = 0.30f),
                         modifier = Modifier.size(21.dp)
                     )
                 }
+
+                val forwardInteraction = remember { MutableInteractionSource() }
                 IconButton(
                     onClick = onForward,
                     enabled = canGoForward,
-                    modifier = Modifier.size(44.dp)
+                    interactionSource = forwardInteraction,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .lumeePressScale(forwardInteraction, pressedScale = 0.90f)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = "Forward",
-                        tint = if (canGoForward) barFg else barFg.copy(alpha = 0.32f),
+                        tint = if (canGoForward) barFg else barFg.copy(alpha = 0.30f),
                         modifier = Modifier.size(21.dp)
                     )
                 }
+
+                val homeInteraction = remember { MutableInteractionSource() }
                 IconButton(
                     onClick = onHome,
-                    modifier = Modifier.size(44.dp)
+                    interactionSource = homeInteraction,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .lumeePressScale(homeInteraction, pressedScale = 0.90f)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Home,
@@ -120,11 +131,18 @@ fun BrowserBottomBar(
                         modifier = Modifier.size(21.dp)
                     )
                 }
+
+                val tabsInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .size(44.dp)
+                        .lumeePressScale(tabsInteraction, pressedScale = 0.90f)
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onOpenTabs)
+                        .clickable(
+                            interactionSource = tabsInteraction,
+                            indication = null,
+                            onClick = onOpenTabs
+                        )
                         .semantics { contentDescription = "Tabs ($tabCount)" }
                         .padding(10.dp),
                     contentAlignment = Alignment.Center

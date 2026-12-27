@@ -1,7 +1,9 @@
 package com.lumee.browser.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,19 +41,29 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lumee.browser.browser.UrlResolver
+import com.lumee.browser.data.local.db.entities.HistoryEntity
 import com.lumee.browser.data.local.db.entities.ShortcutEntity
+import com.lumee.browser.data.model.AiAssistantProvider
 import com.lumee.browser.data.model.SearchEngine
+import com.lumee.browser.data.repository.ShortcutRepository
 import com.lumee.browser.ui.components.AddShortcutDialog
 import com.lumee.browser.ui.components.AddShortcutTile
+import com.lumee.browser.ui.components.AiAssistantIcon
 import com.lumee.browser.ui.components.ConfirmDeleteDialog
 import com.lumee.browser.ui.components.EditShortcutDialog
+import com.lumee.browser.ui.components.FaviconAvatar
 import com.lumee.browser.ui.components.LumeeSearchBar
 import com.lumee.browser.ui.components.ShortcutActionsSheet
 import com.lumee.browser.ui.components.ShortcutCard
 import com.lumee.browser.ui.shortcuts.ShortcutEditorState
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
 import com.lumee.browser.ui.theme.LumeeLogoMark
 import com.lumee.browser.ui.theme.PrivateAccent
+import com.lumee.browser.ui.theme.lumeePressScale
 
 private sealed interface ShortcutGridCell {
     data class Item(val shortcut: ShortcutEntity, val index: Int) : ShortcutGridCell
@@ -77,18 +89,22 @@ fun HomeScreen(
     onConfirmDeleteShortcut: () -> Unit,
     onDismissShortcutDialogs: () -> Unit,
     onMoveShortcut: (fromIndex: Int, toIndex: Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    aiAssistantEnabled: Boolean = true,
+    aiAssistantProvider: AiAssistantProvider = AiAssistantProvider.CHATGPT,
+    onAiAssistantClick: () -> Unit = {},
+    frequentHistory: List<HistoryEntity> = emptyList(),
+    recentHistory: List<HistoryEntity> = emptyList()
 ) {
     var actionTarget by remember { mutableStateOf<ShortcutEntity?>(null) }
     var isReorderMode by remember { mutableStateOf(false) }
+    val glass = LocalLumeeGlassPalette.current
 
-    BoxWithConstraints(
+    LumeeAmbientBackground(
+        isPrivate = isPrivate,
         modifier = modifier
-            .fillMaxSize()
-            .background(
-                if (isPrivate) Color(0xFF140E24) else MaterialTheme.colorScheme.background
-            )
     ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth >= 600.dp
         val columns = if (isWide) 6 else 4
 
@@ -157,7 +173,7 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Unified Search Input
+                // Unified Frosted Search Input
                 LumeeSearchBar(
                     searchEngine = searchEngine,
                     isPrivate = isPrivate,
@@ -167,7 +183,38 @@ fun HomeScreen(
                     onVisualSearchClick = onVisualSearchClick
                 )
 
-                Spacer(modifier = Modifier.height(30.dp))
+                if (aiAssistantEnabled) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Surface(
+                        modifier = Modifier
+                            .lumeePressScale(pressedScale = 0.96f)
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onAiAssistantClick),
+                        shape = RoundedCornerShape(50),
+                        color = if (isPrivate) Color(0xCC22183C) else glass.cardFill,
+                        border = BorderStroke(
+                            0.9.dp,
+                            if (isPrivate) PrivateAccent.copy(alpha = 0.4f) else glass.glassBorder
+                        ),
+                        shadowElevation = 2.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AiAssistantIcon(provider = aiAssistantProvider, size = 18.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Ask ${aiAssistantProvider.displayName}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isPrivate) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(26.dp))
 
                 // Quick Shortcuts Section
                 Row(
@@ -261,9 +308,28 @@ fun HomeScreen(
                     }
                 }
 
+                if (!isPrivate && frequentHistory.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(24.dp))
+                    HomeGlassHistoryStrip(
+                        title = "Frequently Visited",
+                        entries = frequentHistory.take(5),
+                        onOpenUrl = onOpenUrl
+                    )
+                }
+
+                if (!isPrivate && recentHistory.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    HomeGlassHistoryStrip(
+                        title = "Recently Visited",
+                        entries = recentHistory.take(5),
+                        onOpenUrl = onOpenUrl
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(28.dp))
             }
         }
+    }
     }
 
     actionTarget?.let { target ->
@@ -303,5 +369,72 @@ fun HomeScreen(
             onDismiss = onDismissShortcutDialogs,
             onConfirm = onConfirmDeleteShortcut
         )
+    }
+}
+
+@Composable
+private fun HomeGlassHistoryStrip(
+    title: String,
+    entries: List<HistoryEntity>,
+    onOpenUrl: (String) -> Unit
+) {
+    val glass = LocalLumeeGlassPalette.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier
+                .padding(bottom = 8.dp)
+                .semantics { heading() }
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            entries.forEach { entry ->
+                val domain = UrlResolver.displayHostOrUrl(entry.url)
+                val badge = ShortcutRepository.generateBadge(
+                    entry.title.ifBlank { domain },
+                    entry.url
+                )
+                val accent = ShortcutRepository.pickAccentHex(entry.url)
+                Surface(
+                    modifier = Modifier
+                        .lumeePressScale(pressedScale = 0.96f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onOpenUrl(entry.url) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = glass.cardFill,
+                    border = BorderStroke(0.8.dp, glass.glassBorder),
+                    shadowElevation = 1.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FaviconAvatar(
+                            url = entry.url,
+                            badge = badge,
+                            accentHex = accent,
+                            isPrivate = false,
+                            size = 24.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = entry.title.ifBlank { domain },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 148.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }

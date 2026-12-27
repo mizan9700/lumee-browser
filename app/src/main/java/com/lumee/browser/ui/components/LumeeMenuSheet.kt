@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lumee.browser.data.model.BrowserTab
 import com.lumee.browser.data.model.SearchEngine
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.lumeePressScale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,7 +92,11 @@ fun LumeeMenuSheet(
     onToggleDesktopMode: () -> Unit,
     onChangeZoom: (Int) -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val glass = LocalLumeeGlassPalette.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = glass.sheetFill
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -103,7 +109,8 @@ fun LumeeMenuSheet(
             if (!activeTab.isHomePage) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    color = glass.cardFill,
+                    border = androidx.compose.foundation.BorderStroke(0.8.dp, glass.glassBorder)
                 ) {
                     Column(modifier = Modifier.padding(vertical = 8.dp)) {
                         Row(
@@ -244,11 +251,10 @@ fun LumeeMenuSheet(
 
             // SECTION B — SEARCH
             MenuSectionLabel("SEARCH")
-            Card(
+            Surface(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+                color = glass.cardFill,
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, glass.glassBorder)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -342,11 +348,10 @@ fun LumeeMenuSheet(
 
             // SECTION C — BROWSING ACTIVITY
             MenuSectionLabel("BROWSING ACTIVITY")
-            Card(
+            Surface(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                )
+                color = glass.cardFill,
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, glass.glassBorder)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     BrowsingActivityRow(
@@ -385,18 +390,20 @@ private fun MenuActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalLumeeGlassPalette.current
     Surface(
         modifier = modifier
             .height(84.dp)
+            .lumeePressScale(pressedScale = 0.95f)
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .border(
-                width = 0.6.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                width = 0.8.dp,
+                color = glass.glassBorder,
                 shape = RoundedCornerShape(16.dp)
             ),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f)
+        color = glass.cardFill
     ) {
         Column(
             modifier = Modifier

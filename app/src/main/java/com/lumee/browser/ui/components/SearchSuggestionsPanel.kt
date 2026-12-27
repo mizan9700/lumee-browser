@@ -61,6 +61,7 @@ import com.lumee.browser.browser.UrlResolver
 import com.lumee.browser.data.model.AddressSuggestion
 import com.lumee.browser.data.model.SearchEngine
 import com.lumee.browser.data.model.SuggestionSource
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
 import com.lumee.browser.ui.theme.PrivateAccent
 
 @Composable
@@ -100,7 +101,7 @@ fun SearchSuggestionsPanel(
         modifier = modifier
             .fillMaxSize()
             .imePadding(),
-        color = if (isPrivate) Color(0xFF140E24) else MaterialTheme.colorScheme.background
+        color = Color.Transparent
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -357,11 +358,18 @@ private fun SuggestionRowItem(
         SuggestionSource.SEARCH_QUERY -> Icons.Rounded.Search
     }
 
+    val glass = LocalLumeeGlassPalette.current
     val containerColor = when {
-        isHighlighted && isPrivate -> Color(0xFF33235C)
-        isHighlighted -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-        isPrivate -> Color(0xFF1F1638)
-        else -> MaterialTheme.colorScheme.surface
+        isHighlighted && isPrivate -> Color(0xDC33235C)
+        isHighlighted -> glass.floatingFill
+        isPrivate -> Color(0xBF1F1638)
+        else -> glass.cardFill
+    }
+    val rowBorder = when {
+        isHighlighted && isPrivate -> PrivateAccent
+        isHighlighted -> MaterialTheme.colorScheme.primary
+        isPrivate -> PrivateAccent.copy(alpha = 0.25f)
+        else -> glass.glassBorder
     }
 
     Surface(
@@ -369,14 +377,10 @@ private fun SuggestionRowItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .then(
-                if (isHighlighted) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = if (isPrivate) PrivateAccent else MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                } else Modifier
+            .border(
+                width = if (isHighlighted) 1.2.dp else 0.8.dp,
+                color = rowBorder,
+                shape = RoundedCornerShape(16.dp)
             ),
         shape = RoundedCornerShape(16.dp),
         color = containerColor

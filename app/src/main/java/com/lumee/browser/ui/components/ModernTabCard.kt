@@ -57,8 +57,10 @@ import androidx.compose.ui.unit.dp
 import com.lumee.browser.browser.UrlResolver
 import com.lumee.browser.data.model.BrowserTab
 import com.lumee.browser.data.model.SecurityLevel
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
 import com.lumee.browser.ui.theme.LumeeLogoMark
 import com.lumee.browser.ui.theme.PrivateAccent
+import com.lumee.browser.ui.theme.lumeePressScale
 import kotlin.math.abs
 
 private val DomainAccentPalette = listOf(
@@ -104,23 +106,25 @@ fun ModernTabCard(
         fallbackAccentForDomain(domain, tab.isPrivate)
     }
 
+    val glass = LocalLumeeGlassPalette.current
     val borderColor = when {
         isActive && tab.isPrivate -> PrivateAccent
         isActive -> MaterialTheme.colorScheme.primary
         tab.isPrivate -> PrivateAccent.copy(alpha = 0.28f)
-        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+        else -> glass.glassBorder
     }
 
     val cardContainerColor = when {
-        tab.isPrivate && isActive -> Color(0xFF2B1F4A)
-        tab.isPrivate -> Color(0xFF22183C)
-        isActive -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
-        else -> MaterialTheme.colorScheme.surface
+        tab.isPrivate && isActive -> Color(0xE62B1F4A)
+        tab.isPrivate -> Color(0xCC22183C)
+        isActive -> glass.floatingFill
+        else -> glass.cardFill
     }
 
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .lumeePressScale(pressedScale = 0.97f)
             .semantics {
                 contentDescription = if (isActive) {
                     "Active tab: $displayTitle"

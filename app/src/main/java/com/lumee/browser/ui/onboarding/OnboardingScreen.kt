@@ -54,6 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lumee.browser.data.model.SearchEngine
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
 import com.lumee.browser.ui.theme.LumeeLogoMark
 
 @Composable
@@ -64,10 +66,7 @@ fun OnboardingScreen(
     var step by rememberSaveable { mutableIntStateOf(0) }
     var selectedEngine by rememberSaveable { mutableStateOf(initialSelection) }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+    LumeeAmbientBackground {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -254,10 +253,13 @@ private fun FeatureHighlightCard(
     title: String,
     description: String
 ) {
-    Card(
+    val glass = LocalLumeeGlassPalette.current
+    Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        color = glass.cardFill,
+        border = BorderStroke(0.9.dp, glass.glassBorder),
+        shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -300,11 +302,12 @@ private fun SearchEngineOptionCard(
     selected: Boolean,
     onSelect: () -> Unit
 ) {
+    val glass = LocalLumeeGlassPalette.current
     val containerColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            glass.floatingFill
         } else {
-            MaterialTheme.colorScheme.surface
+            glass.cardFill
         },
         label = "engineCardContainer"
     )
@@ -312,7 +315,7 @@ private fun SearchEngineOptionCard(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+            glass.glassBorder
         },
         label = "engineCardBorder"
     )

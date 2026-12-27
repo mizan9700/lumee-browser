@@ -1,5 +1,6 @@
 package com.lumee.browser.ui.bookmarks
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,11 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
+import com.lumee.browser.ui.components.LumeeTopBar
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
 import com.lumee.browser.ui.theme.LumeeLogoMark
+import com.lumee.browser.ui.theme.lumeePressScale
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -53,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,31 +101,29 @@ fun BookmarksScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Bookmarks") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+    LumeeAmbientBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                LumeeTopBar(
+                    title = "Bookmarks",
+                    onBack = onBack,
+                    actions = {
+                        IconButton(onClick = { showNewFolderDialog = true }) {
+                            Icon(Icons.Rounded.CreateNewFolder, contentDescription = "New folder")
+                        }
                     }
-                },
-                actions = {
-                    IconButton(onClick = { showNewFolderDialog = true }) {
-                        Icon(Icons.Rounded.CreateNewFolder, contentDescription = "New folder")
-                    }
+                )
+            },
+            floatingActionButton = {
+                FloatingActionButton(onClick = {
+                    editingBookmark = null
+                    showAddDialog = true
+                }) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Add bookmark")
                 }
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = {
-                editingBookmark = null
-                showAddDialog = true
-            }) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add bookmark")
             }
-        }
-    ) { padding ->
+        ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -214,6 +219,7 @@ fun BookmarksScreen(
             }
         }
     }
+    }
 
     if (showAddDialog) {
         val initialTitle = editingBookmark?.title ?: currentPageTitle.orEmpty()
@@ -273,14 +279,18 @@ private fun BookmarkRowCard(
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val glass = LocalLumeeGlassPalette.current
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .lumeePressScale(pressedScale = 0.985f)
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onOpenCurrent),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        color = glass.cardFill,
+        border = BorderStroke(0.8.dp, glass.glassBorder),
+        shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier

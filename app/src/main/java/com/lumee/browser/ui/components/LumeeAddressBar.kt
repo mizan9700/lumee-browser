@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -62,6 +64,7 @@ import com.lumee.browser.data.model.AiAssistantProvider
 import com.lumee.browser.data.model.BrowserTab
 import com.lumee.browser.data.model.SearchEngine
 import com.lumee.browser.data.model.SecurityLevel
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
 import com.lumee.browser.ui.theme.PrivateAccent
 
 /**
@@ -99,14 +102,26 @@ fun LumeeAddressBar(
 ) {
     val barHeight = if (compactToolbar) 42.dp else 46.dp
     val cornerRadius = barHeight / 2
-    val verticalPad = if (compactToolbar) 4.dp else 7.dp
-    val horizontalPad = if (compactToolbar) 6.dp else 10.dp
+    val verticalPad = if (compactToolbar) 5.dp else 7.dp
+    val horizontalPad = if (compactToolbar) 8.dp else 10.dp
+    val glass = LocalLumeeGlassPalette.current
+    val pillFill = when {
+        activeTab.isPrivate -> Color(0xCC2D214F)
+        isEditing -> glass.cardFill
+        else -> glass.tileFill
+    }
+    val pillBorder = when {
+        isEditing && activeTab.isPrivate -> PrivateAccent
+        isEditing -> MaterialTheme.colorScheme.primary
+        activeTab.isPrivate -> PrivateAccent.copy(alpha = 0.36f)
+        else -> glass.glassBorder
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = containerColor,
         contentColor = contentColor,
-        tonalElevation = 1.dp
+        tonalElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -123,26 +138,20 @@ fun LumeeAddressBar(
                         compact = compactToolbar,
                         onClick = onAiAssistantClick
                     )
-                    Spacer(modifier = Modifier.width(if (compactToolbar) 4.dp else 8.dp))
+                    Spacer(modifier = Modifier.width(if (compactToolbar) 6.dp else 8.dp))
                 }
 
-                // 2. Slim Rounded Address / Search Bar
+                // 2. Slim Rounded Frosted Address / Search Bar
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(barHeight)
+                        .shadow(elevation = if (isEditing) 3.dp else 1.dp, shape = RoundedCornerShape(cornerRadius), clip = false)
                         .clip(RoundedCornerShape(cornerRadius))
-                        .background(
-                            if (activeTab.isPrivate) Color(0xFF2D214F)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-                        )
+                        .background(pillFill)
                         .border(
-                            width = if (isEditing) 1.4.dp else 0.5.dp,
-                            color = if (isEditing) {
-                                if (activeTab.isPrivate) PrivateAccent else MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
-                            },
+                            width = if (isEditing) 1.3.dp else 0.85.dp,
+                            color = pillBorder,
                             shape = RoundedCornerShape(cornerRadius)
                         )
                         .clickable(enabled = !isEditing, onClick = onBeginEdit)
@@ -342,28 +351,46 @@ fun LumeeAddressBar(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(2.dp))
+                Spacer(modifier = Modifier.width(4.dp))
 
                 // 3. Top-right Three-Dot Menu button
                 IconButton(
                     onClick = onOpenMenu,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (activeTab.isPrivate) Color(0x882D214F)
+                            else glass.tileFill.copy(alpha = 0.65f)
+                        )
+                        .border(
+                            width = 0.7.dp,
+                            color = if (activeTab.isPrivate) PrivateAccent.copy(alpha = 0.28f)
+                            else glass.glassBorder,
+                            shape = RoundedCornerShape(50)
+                        )
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
                         contentDescription = "Open Lumee menu",
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
 
-            AnimatedVisibility(visible = activeTab.isLoading && !activeTab.isHomePage && !isEditing) {
+            if (activeTab.isLoading && !activeTab.isHomePage && !isEditing) {
                 LinearProgressIndicator(
                     progress = { (activeTab.progress.coerceIn(5, 100)) / 100f },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.dp),
                     color = if (activeTab.isPrivate) PrivateAccent else MaterialTheme.colorScheme.primary
+                )
+            } else {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = if (activeTab.isPrivate) PrivateAccent.copy(alpha = 0.18f)
+                    else glass.glassBorder.copy(alpha = 0.5f)
                 )
             }
         }

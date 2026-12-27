@@ -1191,4 +1191,97 @@ class LumeeUiAndDatabaseTest {
 
         composeTestRule.onNodeWithContentDescription("Back").assertIsNotEnabled()
     }
+
+    @Test
+    fun glassmorphismHomepageDisplaysAiShortcutAndHistoryStrips() {
+        var aiClicked = false
+        val historySample = listOf(
+            HistoryEntity(id = 1L, title = "Kotlin Docs", url = "https://kotlinlang.org", visitedAt = 1000L, visitCount = 5)
+        )
+
+        composeTestRule.setContent {
+            LumeeTheme(themeMode = ThemeMode.GREY) {
+                HomeScreen(
+                    isPrivate = false,
+                    searchEngine = SearchEngine.BING,
+                    shortcuts = ShortcutRepository.defaultShortcuts().take(2),
+                    editorState = ShortcutEditorState(),
+                    isVoiceSearchAvailable = true,
+                    onFocusSearchBar = {},
+                    onVoiceSearchClick = {},
+                    onVisualSearchClick = {},
+                    onOpenUrl = {},
+                    onOpenAddShortcut = {},
+                    onOpenEditShortcut = {},
+                    onRequestDeleteShortcut = {},
+                    onSaveNewShortcut = { _, _ -> },
+                    onSaveEditedShortcut = { _, _, _ -> },
+                    onConfirmDeleteShortcut = {},
+                    onDismissShortcutDialogs = {},
+                    onMoveShortcut = { _, _ -> },
+                    aiAssistantEnabled = true,
+                    aiAssistantProvider = AiAssistantProvider.CHATGPT,
+                    onAiAssistantClick = { aiClicked = true },
+                    frequentHistory = historySample,
+                    recentHistory = historySample
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Your web, your way.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Ask ChatGPT").assertIsDisplayed().performClick()
+        assertTrue(aiClicked)
+        composeTestRule.onNodeWithText("Quick Shortcuts").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Frequently Visited").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Recently Visited").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsScreenDisplaysAllRedesignedGlassCategories() {
+        composeTestRule.setContent {
+            LumeeTheme(themeMode = ThemeMode.ORANGE) {
+                SettingsScreen(
+                    settings = BrowserSettings(themeMode = ThemeMode.ORANGE),
+                    sitePermissions = emptyList(),
+                    searchQuery = "",
+                    onSearchQueryChange = {},
+                    onSetSearchEngine = {},
+                    onSetSearchSuggestionsEnabled = {},
+                    onSetShowHistorySuggestions = {},
+                    onSetShowBookmarkSuggestions = {},
+                    onClearRecentSearches = {},
+                    onSetAiAssistantEnabled = {},
+                    onSetAiAssistantProvider = {},
+                    onSetAiAssistantOpenInNewTab = {},
+                    onSetAiAssistantPreferInstalledApp = {},
+                    onSetHomepageUrl = {},
+                    onSetStartupBehavior = {},
+                    onSetNewTabBehavior = {},
+                    onSetLanguageTag = {},
+                    onSetThemeMode = {},
+                    onSetToolbarPosition = {},
+                    onSetCompactToolbar = {},
+                    onSetAutoHideTopToolbar = {},
+                    onSetAutoHideBottomToolbar = {},
+                    onSetPullToRefreshEnabled = {},
+                    onSetAccentColorPreset = {},
+                    onSetTrackingProtection = {},
+                    onSetBlockThirdPartyCookies = {},
+                    onOpenPrivateTab = {},
+                    onClearCacheOnly = {},
+                    onClearBrowsingData = { _, _, _, _ -> },
+                    onDeleteSitePermission = {},
+                    onSetDesktopModeDefault = {},
+                    onSetPageZoom = {},
+                    onSetLinkOpeningBehavior = {},
+                    onBack = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("GENERAL").assertIsDisplayed()
+        composeTestRule.onNodeWithText("SEARCH ENGINE").assertIsDisplayed()
+        composeTestRule.onNodeWithText("AI ASSISTANT").assertIsDisplayed()
+        composeTestRule.onNodeWithText("APPEARANCE").assertIsDisplayed()
+    }
 }

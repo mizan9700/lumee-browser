@@ -1,6 +1,7 @@
 package com.lumee.browser.ui.downloads
 
 import android.text.format.Formatter
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +76,11 @@ import com.lumee.browser.browser.DownloadSpeedCalculator
 import com.lumee.browser.browser.DownloadSpeedInfo
 import com.lumee.browser.data.local.db.entities.DownloadEntity
 import com.lumee.browser.data.model.DownloadStatus
+import com.lumee.browser.ui.components.LumeeTopBar
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
 import com.lumee.browser.ui.theme.LumeeLogoMark
+import com.lumee.browser.ui.theme.lumeePressScale
 import java.text.DateFormat
 import java.util.Date
 
@@ -148,25 +153,23 @@ fun DownloadsScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Downloads") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    if (completedItems.isNotEmpty() || issueItems.isNotEmpty()) {
-                        IconButton(onClick = onClearFinished) {
-                            Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear finished")
+    LumeeAmbientBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                LumeeTopBar(
+                    title = "Downloads",
+                    onBack = onBack,
+                    actions = {
+                        if (completedItems.isNotEmpty() || issueItems.isNotEmpty()) {
+                            IconButton(onClick = onClearFinished) {
+                                Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear finished")
+                            }
                         }
                     }
-                }
-            )
-        }
-    ) { padding ->
+                )
+            }
+        ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -301,6 +304,7 @@ fun DownloadsScreen(
             }
         }
     }
+    }
 
     deleteFileTarget?.let { target ->
         AlertDialog(
@@ -338,13 +342,14 @@ private fun DownloadDashboardSummaryCard(
 ) {
     val context = LocalContext.current
     val storageFormatted = Formatter.formatShortFileSize(context, storageUsedBytes)
+    val glass = LocalLumeeGlassPalette.current
 
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-        )
+        color = glass.floatingFill,
+        border = BorderStroke(0.9.dp, glass.glassBorder),
+        shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier
@@ -415,10 +420,15 @@ private fun DownloadDashboardCard(
         DownloadStatus.QUEUED -> "Starting"
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
+    val glass = LocalLumeeGlassPalette.current
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lumeePressScale(pressedScale = 0.985f),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        color = glass.cardFill,
+        border = BorderStroke(0.9.dp, glass.glassBorder),
+        shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

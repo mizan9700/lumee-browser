@@ -64,6 +64,8 @@ import com.lumee.browser.browser.UrlResolver
 import com.lumee.browser.data.model.BrowserTab
 import com.lumee.browser.ui.components.LumeeTopBar
 import com.lumee.browser.ui.components.ModernTabCard
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
 import com.lumee.browser.ui.theme.LumeeLogoMark
 import com.lumee.browser.ui.theme.PrivateAccent
 import com.lumee.browser.ui.theme.PrivateBarDark
@@ -116,27 +118,29 @@ fun TabSwitcherScreen(
         }
     }
 
-    Scaffold(
-        containerColor = if (showPrivate) Color(0xFF140E24) else MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        topBar = {
-            LumeeTopBar(
-                title = if (showPrivate) "Private Tabs (${privateTabs.size})" else "Tabs (${normalTabs.size})",
-                onBack = onBack,
-                containerColor = if (showPrivate) PrivateBarDark else MaterialTheme.colorScheme.surface,
-                contentColor = if (showPrivate) Color.White else MaterialTheme.colorScheme.onSurface,
-                actions = {
-                    if (visibleTabs.isNotEmpty()) {
-                        IconButton(onClick = { confirmClearModePrivate = showPrivate }) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteSweep,
-                                contentDescription = if (showPrivate) "Clear all private tabs" else "Clear all normal tabs"
-                            )
+    val glass = LocalLumeeGlassPalette.current
+    LumeeAmbientBackground(isPrivate = showPrivate) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            topBar = {
+                LumeeTopBar(
+                    title = if (showPrivate) "Private Tabs (${privateTabs.size})" else "Tabs (${normalTabs.size})",
+                    onBack = onBack,
+                    containerColor = if (showPrivate) glass.privateOverlayTint else glass.barFill,
+                    contentColor = if (showPrivate) Color.White else MaterialTheme.colorScheme.onSurface,
+                    actions = {
+                        if (visibleTabs.isNotEmpty()) {
+                            IconButton(onClick = { confirmClearModePrivate = showPrivate }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteSweep,
+                                    contentDescription = if (showPrivate) "Clear all private tabs" else "Clear all normal tabs"
+                                )
+                            }
                         }
                     }
-                }
-            )
-        },
+                )
+            },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
@@ -168,7 +172,7 @@ fun TabSwitcherScreen(
                     MaterialTheme.colorScheme.primaryContainer
                 },
                 activeContentColor = if (showPrivate) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-                inactiveContainerColor = Color.Transparent,
+                inactiveContainerColor = if (showPrivate) Color(0x9922183C) else glass.cardFill,
                 inactiveContentColor = if (showPrivate) Color(0xFFD8CCFF) else MaterialTheme.colorScheme.onSurface
             )
             SingleChoiceSegmentedButtonRow(
@@ -290,6 +294,7 @@ fun TabSwitcherScreen(
                 }
             }
         }
+    }
     }
 
     confirmClearModePrivate?.let { clearingPrivate ->

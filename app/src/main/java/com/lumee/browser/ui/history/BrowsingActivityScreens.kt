@@ -1,5 +1,6 @@
 package com.lumee.browser.ui.history
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,15 +26,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
+import com.lumee.browser.ui.theme.LumeeAmbientBackground
 import com.lumee.browser.ui.theme.LumeeLogoMark
+import com.lumee.browser.ui.theme.lumeePressScale
 import com.lumee.browser.browser.UrlResolver
 import com.lumee.browser.data.local.db.entities.HistoryEntity
 import com.lumee.browser.data.repository.ShortcutRepository
@@ -96,11 +102,14 @@ private fun ActivityListScreen(
     onOpenInNewTab: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    Scaffold(
-        topBar = {
-            LumeeTopBar(title = title, onBack = onBack)
-        }
-    ) { padding ->
+    val glass = LocalLumeeGlassPalette.current
+    LumeeAmbientBackground {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                LumeeTopBar(title = title, onBack = onBack)
+            }
+        ) { padding ->
         if (entries.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -130,16 +139,19 @@ private fun ActivityListScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(entries, key = { "${it.id}_${it.url}" }) { entry ->
-                    Card(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .lumeePressScale(pressedScale = 0.985f)
                             .clip(RoundedCornerShape(16.dp))
                             .clickable {
                                 onOpenInCurrentTab(entry.url)
                                 onBack()
                             },
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        color = glass.cardFill,
+                        border = BorderStroke(0.8.dp, glass.glassBorder),
+                        shadowElevation = 2.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -189,5 +201,6 @@ private fun ActivityListScreen(
                 }
             }
         }
+    }
     }
 }

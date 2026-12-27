@@ -1,5 +1,6 @@
 package com.lumee.browser
 
+import android.animation.ValueAnimator
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -23,6 +24,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -596,7 +603,22 @@ private fun LumeeRootHost(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { _ ->
         val tab = activeTab
-        when (currentRoute) {
+        val routeAnimationsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+        AnimatedContent(
+            targetState = currentRoute,
+            transitionSpec = {
+                if (routeAnimationsEnabled) {
+                    fadeIn(animationSpec = tween(170)) togetherWith fadeOut(animationSpec = tween(130))
+                } else {
+                    ContentTransform(
+                        targetContentEnter = androidx.compose.animation.EnterTransition.None,
+                        initialContentExit = androidx.compose.animation.ExitTransition.None
+                    )
+                }
+            },
+            label = "LumeeRouteTransition"
+        ) { activeRoute ->
+        when (activeRoute) {
             LumeeRoute.BROWSER -> {
                 if (tab != null) {
                     BrowserScreen(
@@ -688,7 +710,9 @@ private fun LumeeRootHost(
                         onConfirmDeleteShortcut = shortcutViewModel::confirmDeleteShortcut,
                         onDismissShortcutDialogs = shortcutViewModel::dismissDialogs,
                         onMoveShortcut = shortcutViewModel::moveShortcut,
-                        onLocalOverlayVisibilityChanged = { hasBrowserLocalOverlay = it }
+                        onLocalOverlayVisibilityChanged = { hasBrowserLocalOverlay = it },
+                        frequentHistory = frequentHistory,
+                        recentHistory = recentHistory
                     )
                 }
             }
@@ -819,9 +843,12 @@ private fun LumeeRootHost(
                     onSetPageZoom = settingsViewModel::setPageZoomPercent,
                     onSetLinkOpeningBehavior = settingsViewModel::setLinkOpeningBehavior,
                     onOpenDownloads = { currentRoute = LumeeRoute.DOWNLOADS },
+                    onOpenHistory = { currentRoute = LumeeRoute.HISTORY },
+                    onOpenTabs = { currentRoute = LumeeRoute.TABS },
                     onBack = { currentRoute = LumeeRoute.BROWSER }
                 )
             }
+        }
         }
     }
 

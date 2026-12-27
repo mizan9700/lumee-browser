@@ -1,8 +1,9 @@
 package com.lumee.browser.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,7 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lumee.browser.data.model.SearchEngine
+import com.lumee.browser.ui.theme.LocalLumeeGlassPalette
 import com.lumee.browser.ui.theme.PrivateAccent
+import com.lumee.browser.ui.theme.lumeePressScale
 
 @Composable
 fun LumeeSearchBar(
@@ -42,20 +46,26 @@ fun LumeeSearchBar(
     onVisualSearchClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalLumeeGlassPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .lumeePressScale(interactionSource, pressedScale = 0.985f)
             .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onSearchClick)
-            .border(
-                width = 1.dp,
-                color = if (isPrivate) PrivateAccent.copy(alpha = 0.45f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                shape = RoundedCornerShape(28.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onSearchClick
             ),
         shape = RoundedCornerShape(28.dp),
-        color = if (isPrivate) Color(0xFF22183C) else MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp
+        color = if (isPrivate) Color(0xCC22183C) else glass.floatingFill,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isPrivate) PrivateAccent.copy(alpha = 0.45f) else glass.glassBorder
+        ),
+        shadowElevation = 4.dp,
+        tonalElevation = 1.dp
     ) {
         Row(
             modifier = Modifier
