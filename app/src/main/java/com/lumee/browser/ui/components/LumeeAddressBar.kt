@@ -36,11 +36,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,7 +46,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
@@ -171,8 +165,6 @@ fun LumeeAddressBar(
                                 )
                             }
                             Spacer(modifier = Modifier.width(4.dp))
-                            var pendingPreImeBack by remember(isEditing) { mutableStateOf(false) }
-                            @OptIn(ExperimentalComposeUiApi::class)
                             @Suppress("DEPRECATION")
                             BasicTextField(
                                 value = urlInput,
@@ -196,27 +188,6 @@ fun LumeeAddressBar(
                                 modifier = Modifier
                                     .weight(1f)
                                     .focusRequester(focusRequester)
-                                    .onPreInterceptKeyBeforeSoftKeyboard { event ->
-                                        if (event.key == Key.Back) {
-                                            when (event.type) {
-                                                KeyEventType.KeyDown -> {
-                                                    pendingPreImeBack = true
-                                                    true
-                                                }
-                                                KeyEventType.KeyUp -> {
-                                                    val shouldCancel = pendingPreImeBack && !event.nativeKeyEvent.isCanceled
-                                                    pendingPreImeBack = false
-                                                    if (shouldCancel) {
-                                                        onCancelEdit()
-                                                    }
-                                                    true
-                                                }
-                                                else -> false
-                                            }
-                                        } else {
-                                            false
-                                        }
-                                    }
                                     .onPreviewKeyEvent { event ->
                                         if (event.type == KeyEventType.KeyDown) {
                                             when (event.key) {
@@ -232,7 +203,7 @@ fun LumeeAddressBar(
                                                     onSubmit()
                                                     true
                                                 }
-                                                Key.Escape, Key.Back -> {
+                                                Key.Escape -> {
                                                     onCancelEdit()
                                                     true
                                                 }

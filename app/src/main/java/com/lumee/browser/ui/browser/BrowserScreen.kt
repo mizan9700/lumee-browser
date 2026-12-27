@@ -79,7 +79,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lumee.browser.ui.theme.PrivateAccent
-import com.lumee.browser.browser.BackNavigationCoordinator
 import com.lumee.browser.browser.VisualSearchUploadSession
 import com.lumee.browser.data.local.db.entities.ShortcutEntity
 import com.lumee.browser.data.model.AddressSuggestion
@@ -164,8 +163,7 @@ fun BrowserScreen(
     onConfirmDeleteShortcut: () -> Unit,
     onDismissShortcutDialogs: () -> Unit,
     onMoveShortcut: (Int, Int) -> Unit,
-    onLocalOverlayVisibilityChanged: (Boolean) -> Unit = {},
-    onSearchModeCanceledByBack: () -> Unit = {}
+    onLocalOverlayVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     var urlSelection by remember { mutableStateOf(TextRange(0)) }
     val urlTextFieldValue = remember(addressQuery, urlSelection) {
@@ -177,7 +175,6 @@ fun BrowserScreen(
     var highlightedSuggestionIndex by remember(suggestions) { mutableIntStateOf(-1) }
     var showSecuritySheet by remember { mutableStateOf(false) }
     var isSuggestionDialogOpen by remember { mutableStateOf(false) }
-    var imeWasVisibleInSearchMode by remember { mutableStateOf(false) }
 
     var pullFraction by remember { mutableFloatStateOf(0f) }
     var isPulling by remember { mutableStateOf(false) }
@@ -244,54 +241,23 @@ fun BrowserScreen(
         onEnterSearchMode(seed)
     }
 
-    fun dismissSearchAndKeyboard(fromBack: Boolean = false) {
-        if (fromBack) {
-            onSearchModeCanceledByBack()
-        }
-        imeWasVisibleInSearchMode = false
+    fun dismissSearchAndKeyboard() {
         hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
         onExitSearchMode()
     }
 
     fun submitAndDismiss(text: String) {
-        imeWasVisibleInSearchMode = false
         hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
         onSubmitAddress(text)
     }
 
     LaunchedEffect(isSearchMode) {
         if (isSearchMode) {
-            imeWasVisibleInSearchMode = isImeVisible
             focusRequester.requestFocus()
             keyboardController?.show()
         } else {
-            imeWasVisibleInSearchMode = false
             isSuggestionDialogOpen = false
             highlightedSuggestionIndex = -1
-        }
-    }
-
-    val blockingOverlayForIme = isMenuOpen || hasActivePrompt || hasLocalOverlay
-    LaunchedEffect(isSearchMode, isImeVisible, blockingOverlayForIme) {
-        if (!isSearchMode) {
-            imeWasVisibleInSearchMode = false
-            return@LaunchedEffect
-        }
-        if (blockingOverlayForIme) {
-            imeWasVisibleInSearchMode = false
-            return@LaunchedEffect
-        }
-        if (isImeVisible) {
-            imeWasVisibleInSearchMode = true
-        } else if (
-            BackNavigationCoordinator.shouldExitSearchModeOnImeHidden(
-                isSearchMode = isSearchMode,
-                imeWasVisibleInSearchMode = imeWasVisibleInSearchMode,
-                isImeVisible = isImeVisible,
-                hasBlockingOverlay = blockingOverlayForIme
-            )
-        ) {
-            dismissSearchAndKeyboard(fromBack = true)
         }
     }
 
@@ -319,7 +285,6 @@ fun BrowserScreen(
             containerColor = barContainerColor,
             contentColor = barContentColor,
             onAiAssistantClick = {
-                imeWasVisibleInSearchMode = false
                 hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
                 onAiAssistantClick()
             },
@@ -340,7 +305,7 @@ fun BrowserScreen(
                 urlSelection = TextRange(0)
                 onClearAddressQuery()
             },
-            onCancelEdit = { dismissSearchAndKeyboard(fromBack = true) },
+            onCancelEdit = { dismissSearchAndKeyboard() },
             onArrowDown = {
                 if (suggestions.isNotEmpty()) {
                     highlightedSuggestionIndex = (highlightedSuggestionIndex + 1).coerceAtMost(suggestions.lastIndex)
@@ -356,12 +321,10 @@ fun BrowserScreen(
             },
             onSecurityClick = { showSecuritySheet = true },
             onVisualSearchClick = {
-                imeWasVisibleInSearchMode = false
                 hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
                 onVisualSearchClick()
             },
             onOpenMenu = {
-                imeWasVisibleInSearchMode = false
                 hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
                 onOpenMenu()
             }
@@ -750,13 +713,20 @@ private fun SecurityInfoBottomSheet(
     }
 }
 
+internal fun hideSoftInputOnly(
+    view: View,
+    keyboardController: SoftwareKeyboardController?
+) {
+    keyboardController?.hide()
+    val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+    imm?.hideSoftInputFromWindow(view.windowToken, 0)
+}
+
 internal fun hideSoftInputAndClearFocus(
     view: View,
     focusManager: FocusManager,
     keyboardController: SoftwareKeyboardController?
 ) {
     focusManager.clearFocus(force = true)
-    keyboardController?.hide()
-    val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-    imm?.hideSoftInputFromWindow(view.windowToken, 0)
+    hideSoftInputOnly(view, keyboardController)
 }

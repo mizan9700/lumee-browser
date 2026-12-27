@@ -11,45 +11,60 @@ import org.junit.Test
 class BackNavigationCoordinatorTest {
 
     @Test
-    fun priority1_dialogOrSheetWinsOverSearchModeAndWebHistory() {
+    fun scenarioA_firstBackWithKeyboardVisibleHidesKeyboardOnlyPreservingEditingAndSuggestions() {
+        val action = BackNavigationCoordinator.resolve(
+            BackNavigationState(
+                hasActiveDialogOrSheet = false,
+                isKeyboardVisible = true,
+                isAddressBarEditing = true,
+                isCurrentRouteBrowser = true,
+                isHomePage = false,
+                canGoBackInWebViewHistory = true,
+                hasLiveParentTab = true
+            )
+        )
+        assertEquals(BackNavigationAction.HIDE_KEYBOARD_ONLY, action)
+    }
+
+    @Test
+    fun scenarioA2_and_scenarioB_editingWithKeyboardHiddenExitsEditingAndNavigatesBack() {
+        val action = BackNavigationCoordinator.resolve(
+            BackNavigationState(
+                hasActiveDialogOrSheet = false,
+                isKeyboardVisible = false,
+                isAddressBarEditing = true,
+                isCurrentRouteBrowser = true,
+                isHomePage = false,
+                canGoBackInWebViewHistory = true
+            )
+        )
+        assertEquals(BackNavigationAction.EXIT_ADDRESS_EDIT_AND_NAVIGATE_BACK, action)
+    }
+
+    @Test
+    fun priority1_dialogOrSheetTakesPriorityEvenOverOpenKeyboard() {
         val action = BackNavigationCoordinator.resolve(
             BackNavigationState(
                 hasActiveDialogOrSheet = true,
+                isKeyboardVisible = true,
                 isAddressBarEditing = true,
                 isCurrentRouteBrowser = true,
                 isFullScreen = true,
                 isHomePage = false,
-                canGoBackInWebViewHistory = true,
-                hasLiveParentTab = true
+                canGoBackInWebViewHistory = true
             )
         )
         assertEquals(BackNavigationAction.CLOSE_DIALOG_OR_SHEET, action)
     }
 
     @Test
-    fun priority2_addressBarEditingExitsEditingAndKeyboardTogetherWithoutNavigatingWebBack() {
+    fun priority3_subscreenClosesToBrowserAfterKeyboardIsHidden() {
         val action = BackNavigationCoordinator.resolve(
             BackNavigationState(
                 hasActiveDialogOrSheet = false,
-                isAddressBarEditing = true,
-                isCurrentRouteBrowser = true,
-                isFullScreen = false,
-                isHomePage = false,
-                canGoBackInWebViewHistory = true,
-                hasLiveParentTab = false
-            )
-        )
-        assertEquals(BackNavigationAction.EXIT_ADDRESS_EDIT_AND_KEYBOARD, action)
-    }
-
-    @Test
-    fun priority3_subscreenReturnsToBrowserEvenIfTabHasHistory() {
-        val action = BackNavigationCoordinator.resolve(
-            BackNavigationState(
-                hasActiveDialogOrSheet = false,
+                isKeyboardVisible = false,
                 isAddressBarEditing = false,
                 isCurrentRouteBrowser = false,
-                isFullScreen = false,
                 isHomePage = false,
                 canGoBackInWebViewHistory = true
             )
@@ -58,7 +73,22 @@ class BackNavigationCoordinatorTest {
     }
 
     @Test
-    fun priority4_fullscreenExitsBeforeWebHistoryNavigation() {
+    fun scenarioC_normalWebpageBrowsingNavigatesBackOnePage() {
+        val action = BackNavigationCoordinator.resolve(
+            BackNavigationState(
+                hasActiveDialogOrSheet = false,
+                isKeyboardVisible = false,
+                isAddressBarEditing = false,
+                isCurrentRouteBrowser = true,
+                isHomePage = false,
+                canGoBackInWebViewHistory = true
+            )
+        )
+        assertEquals(BackNavigationAction.NAVIGATE_WEB_BACK, action)
+    }
+
+    @Test
+    fun fullscreenExitsBeforeWebHistoryNavigation() {
         val action = BackNavigationCoordinator.resolve(
             BackNavigationState(
                 isCurrentRouteBrowser = true,
@@ -71,20 +101,7 @@ class BackNavigationCoordinatorTest {
     }
 
     @Test
-    fun priority5_webpageWithHistoryNavigatesBackImmediately() {
-        val action = BackNavigationCoordinator.resolve(
-            BackNavigationState(
-                isCurrentRouteBrowser = true,
-                isAddressBarEditing = false,
-                isHomePage = false,
-                canGoBackInWebViewHistory = true
-            )
-        )
-        assertEquals(BackNavigationAction.NAVIGATE_WEB_BACK, action)
-    }
-
-    @Test
-    fun priority6_childTabWithoutHistoryClosesBackToParentTab() {
+    fun childTabWithoutHistoryClosesBackToSameModeParent() {
         val action = BackNavigationCoordinator.resolve(
             BackNavigationState(
                 isCurrentRouteBrowser = true,
@@ -97,7 +114,7 @@ class BackNavigationCoordinatorTest {
     }
 
     @Test
-    fun priority7_webpageWithoutHistoryOrParentReturnsToLumeeHome() {
+    fun webpageWithoutHistoryOrParentReturnsToLumeeHome() {
         val action = BackNavigationCoordinator.resolve(
             BackNavigationState(
                 isCurrentRouteBrowser = true,
@@ -110,72 +127,24 @@ class BackNavigationCoordinatorTest {
     }
 
     @Test
-    fun priority8_homePageWithNoOverlaysAllowsAppExit() {
+    fun scenarioD_lumeeHomeFollowsControlledBackBehaviorNeverImmediateExit() {
         val action = BackNavigationCoordinator.resolve(
             BackNavigationState(
                 hasActiveDialogOrSheet = false,
+                isKeyboardVisible = false,
                 isAddressBarEditing = false,
                 isCurrentRouteBrowser = true,
                 isHomePage = true,
-                canGoBackInWebViewHistory = true // ignored when currently on Lumee Home
+                canGoBackInWebViewHistory = true
             )
         )
-        assertEquals(BackNavigationAction.EXIT_APP, action)
-    }
+        assertEquals(BackNavigationAction.CONTROLLED_HOME_BACK, action)
 
-    @Test
-    fun imeHiddenInSearchModeExitsSearchModeOnlyAfterImeWasVisibleAndWithoutOverlays() {
-        // Still opening IME -> do not prematurely exit search mode
-        assertFalse(
-            BackNavigationCoordinator.shouldExitSearchModeOnImeHidden(
-                isSearchMode = true,
-                imeWasVisibleInSearchMode = false,
-                isImeVisible = false,
-                hasBlockingOverlay = false
-            )
-        )
-        // IME was open, now dismissed -> exit search mode cleanly on single Back
-        assertTrue(
-            BackNavigationCoordinator.shouldExitSearchModeOnImeHidden(
-                isSearchMode = true,
-                imeWasVisibleInSearchMode = true,
-                isImeVisible = false,
-                hasBlockingOverlay = false
-            )
-        )
-        // Confirmation dialog open over search mode -> do not exit search mode behind dialog
-        assertFalse(
-            BackNavigationCoordinator.shouldExitSearchModeOnImeHidden(
-                isSearchMode = true,
-                imeWasVisibleInSearchMode = true,
-                isImeVisible = false,
-                hasBlockingOverlay = true
-            )
-        )
-    }
-
-    @Test
-    fun duplicateDispatchGuardSuppressesDoubleEventsInsideWindow() {
-        assertTrue(
-            BackNavigationCoordinator.isDuplicateDispatch(
-                lastHandledAtMs = 1_000L,
-                nowMs = 1_050L,
-                windowMs = 120L
-            )
-        )
-        assertFalse(
-            BackNavigationCoordinator.isDuplicateDispatch(
-                lastHandledAtMs = 1_000L,
-                nowMs = 1_200L,
-                windowMs = 120L
-            )
-        )
-        assertFalse(
-            BackNavigationCoordinator.isDuplicateDispatch(
-                lastHandledAtMs = 0L,
-                nowMs = 50L,
-                windowMs = 120L
-            )
-        )
+        // First Back on Home does not move task to back
+        assertFalse(BackNavigationCoordinator.shouldMoveTaskToBackOnHome(0L, 1_000L))
+        // Second Back within 2s moves task to background cleanly without terminating
+        assertTrue(BackNavigationCoordinator.shouldMoveTaskToBackOnHome(1_000L, 2_200L))
+        // Second Back after 2s expiry resets confirmation and stays in app
+        assertFalse(BackNavigationCoordinator.shouldMoveTaskToBackOnHome(1_000L, 3_500L))
     }
 }

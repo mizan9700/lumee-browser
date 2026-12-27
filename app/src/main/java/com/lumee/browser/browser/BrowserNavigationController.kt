@@ -146,6 +146,23 @@ class BrowserNavigationController @Inject constructor(
         return parent.isPrivate == active.isPrivate
     }
 
+    fun navigateBackAfterEditing(): Boolean {
+        val active = tabManager.getActiveTab() ?: return false
+        if (active.isFullScreen) {
+            exitFullScreen(active.id)
+            return true
+        }
+        if (!active.isHomePage) {
+            if (active.canGoBack) {
+                goBack(active.id)
+            } else {
+                goHome(active.id)
+            }
+            return true
+        }
+        return false
+    }
+
     fun handleAndroidBackPressed(): Boolean {
         if (promptBus.activePrompt.value != null) {
             promptBus.dismissPrompt()

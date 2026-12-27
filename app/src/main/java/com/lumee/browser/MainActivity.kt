@@ -24,7 +24,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -62,6 +65,7 @@ import com.lumee.browser.ui.browser.ActivePromptHost
 import com.lumee.browser.ui.browser.BrowserScreen
 import com.lumee.browser.ui.browser.LinkContextMenuSheet
 import com.lumee.browser.ui.browser.hideSoftInputAndClearFocus
+import com.lumee.browser.ui.browser.hideSoftInputOnly
 import com.lumee.browser.ui.components.VisualSearchFileAttachDialog
 import com.lumee.browser.ui.components.VisualSearchPreviewDialog
 import com.lumee.browser.ui.components.VisualSearchSourceSheet
@@ -285,6 +289,8 @@ private fun LumeeRootHost(
     var currentRoute by remember { mutableStateOf(LumeeRoute.BROWSER) }
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     val rootView = LocalView.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -295,7 +301,7 @@ private fun LumeeRootHost(
     var pendingVisualSelection by remember { mutableStateOf<VisualSearchSelection?>(null) }
     var pendingVisualFilePrompt by remember { mutableStateOf<ActivePromptRequest.FileUpload?>(null) }
     var hasBrowserLocalOverlay by remember { mutableStateOf(false) }
-    var lastSearchBackCancelAtMs by remember { mutableLongStateOf(0L) }
+    var lastHomeBackConfirmAtMs by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(uiMessage) {
         val msg = uiMessage ?: return@LaunchedEffect
@@ -520,6 +526,7 @@ private fun LumeeRootHost(
     val backAction = BackNavigationCoordinator.resolve(
         BackNavigationState(
             hasActiveDialogOrSheet = hasActiveDialogOrSheet,
+            isKeyboardVisible = isImeVisible,
             isAddressBarEditing = isSearchMode,
             isCurrentRouteBrowser = currentRoute == LumeeRoute.BROWSER,
             isFullScreen = activeTab?.isFullScreen == true,
@@ -529,16 +536,7 @@ private fun LumeeRootHost(
         )
     )
 
-    BackHandler(enabled = backAction != BackNavigationAction.EXIT_APP) {
-        if (
-            backAction != BackNavigationAction.EXIT_ADDRESS_EDIT_AND_KEYBOARD &&
-            BackNavigationCoordinator.isDuplicateDispatch(
-                lastHandledAtMs = lastSearchBackCancelAtMs,
-                nowMs = SystemClock.uptimeMillis()
-            )
-        ) {
-            return@BackHandler
-        }
+    BackHandler(enabled = true) {
         when (backAction) {
             BackNavigationAction.CLOSE_DIALOG_OR_SHEET -> {
                 when {
@@ -559,14 +557,20 @@ private fun LumeeRootHost(
                     else -> Unit
                 }
             }
-            BackNavigationAction.EXIT_ADDRESS_EDIT_AND_KEYBOARD -> {
-                lastSearchBackCancelAtMs = SystemClock.uptimeMillis()
-                hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
-                browserViewModel.exitSearchMode()
+            BackNavigationAction.HIDE_KEYBOARD_ONLY -> {
+                // First Back while IME is visible closes ONLY the keyboard,
+                // preserving address bar editing, typed query, and suggestions.
+                hideSoftInputOnly(rootView, keyboardController)
             }
             BackNavigationAction.EXIT_SUBSCREEN_TO_BROWSER -> {
                 hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
                 currentRoute = LumeeRoute.BROWSER
+            }
+            BackNavigationAction.EXIT_ADDRESS_EDIT_AND_NAVIGATE_BACK -> {
+                // Second Back (or First Back when keyboard is already hidden) exits editing
+                // cleanly and navigates backward one step if history exists.
+                hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
+                browserViewModel.exitSearchModeAndNavigateBack()
             }
             BackNavigationAction.EXIT_FULLSCREEN,
             BackNavigationAction.NAVIGATE_WEB_BACK,
@@ -574,7 +578,16 @@ private fun LumeeRootHost(
             BackNavigationAction.GO_TO_LUMEE_HOME -> {
                 browserViewModel.handleAndroidBackPressed()
             }
-            BackNavigationAction.EXIT_APP -> Unit
+            BackNavigationAction.CONTROLLED_HOME_BACK -> {
+                val now = SystemClock.uptimeMillis()
+                if (BackNavigationCoordinator.shouldMoveTaskToBackOnHome(lastHomeBackConfirmAtMs, now)) {
+                    lastHomeBackConfirmAtMs = 0L
+                    (context as? Activity)?.moveTaskToBack(false)
+                } else {
+                    lastHomeBackConfirmAtMs = now
+                    browserViewModel.showMessage("Press Back again to leave Lumee")
+                }
+            }
         }
     }
 
@@ -674,10 +687,7 @@ private fun LumeeRootHost(
                         onConfirmDeleteShortcut = shortcutViewModel::confirmDeleteShortcut,
                         onDismissShortcutDialogs = shortcutViewModel::dismissDialogs,
                         onMoveShortcut = shortcutViewModel::moveShortcut,
-                        onLocalOverlayVisibilityChanged = { hasBrowserLocalOverlay = it },
-                        onSearchModeCanceledByBack = {
-                            lastSearchBackCancelAtMs = SystemClock.uptimeMillis()
-                        }
+                        onLocalOverlayVisibilityChanged = { hasBrowserLocalOverlay = it }
                     )
                 }
             }

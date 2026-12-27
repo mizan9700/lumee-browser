@@ -602,6 +602,11 @@ class BrowserViewModel @Inject constructor(
         return navigationController.hasSameModeLiveParentTab(active.id)
     }
 
+    fun exitSearchModeAndNavigateBack(): Boolean {
+        exitSearchMode()
+        return navigationController.navigateBackAfterEditing()
+    }
+
     fun handleAndroidBackPressed(): Boolean {
         if (_isSearchMode.value) {
             exitSearchMode()

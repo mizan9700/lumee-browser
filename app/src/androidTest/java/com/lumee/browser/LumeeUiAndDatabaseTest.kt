@@ -1019,9 +1019,9 @@ class LumeeUiAndDatabaseTest {
     }
 
     @Test
-    fun addressBarSearchModeExitsAndRestoresViewInSingleAction() {
+    fun addressBarSearchModePreservesTypedQueryAndRestoresToolbarOnCancel() {
         var inSearchMode by mutableStateOf(true)
-        var backCancelCount = 0
+        var query by mutableStateOf("kotlin")
         val webTab = BrowserTab(
             id = "w1",
             url = "https://example.com",
@@ -1040,7 +1040,7 @@ class LumeeUiAndDatabaseTest {
                     shortcuts = emptyList(),
                     shortcutEditorState = ShortcutEditorState(),
                     isSearchMode = inSearchMode,
-                    addressQuery = "kotlin",
+                    addressQuery = query,
                     suggestions = listOf(
                         AddressSuggestion(
                             title = "kotlinlang.org",
@@ -1060,8 +1060,8 @@ class LumeeUiAndDatabaseTest {
                     onEnsureToolbarVisible = {},
                     onEnterSearchMode = { inSearchMode = true },
                     onExitSearchMode = { inSearchMode = false },
-                    onAddressQueryChanged = {},
-                    onClearAddressQuery = {},
+                    onAddressQueryChanged = { query = it },
+                    onClearAddressQuery = { query = "" },
                     onSubmitAddress = {},
                     onAiAssistantClick = {},
                     onVoiceSearchClick = {},
@@ -1096,18 +1096,21 @@ class LumeeUiAndDatabaseTest {
                     onSaveEditedShortcut = { _, _, _ -> },
                     onConfirmDeleteShortcut = {},
                     onDismissShortcutDialogs = {},
-                    onMoveShortcut = { _, _ -> },
-                    onSearchModeCanceledByBack = { backCancelCount++ }
+                    onMoveShortcut = { _, _ -> }
                 )
             }
         }
 
+        // Suggestions & typed query remain visible in search mode
+        composeTestRule.onNodeWithText("kotlin").assertIsDisplayed()
         composeTestRule.onNodeWithText("kotlinlang.org").assertIsDisplayed()
+
+        // Exiting search mode restores the normal browser toolbar
         composeTestRule.onNodeWithContentDescription("Exit search mode").performClick()
         composeTestRule.waitForIdle()
 
         assertFalse(inSearchMode)
-        assertEquals(1, backCancelCount)
+        assertEquals("kotlin", query)
         composeTestRule.onNodeWithText("example.com").assertIsDisplayed()
     }
 }
