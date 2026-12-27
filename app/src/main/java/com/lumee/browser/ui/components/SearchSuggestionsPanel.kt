@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +75,7 @@ fun SearchSuggestionsPanel(
     onFillQuery: (String) -> Unit,
     onDeleteRecentSearch: (String) -> Unit = {},
     onClearAllRecentSearches: () -> Unit = {},
+    onConfirmDialogVisibilityChanged: (Boolean) -> Unit = {},
     onSubmitQuery: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -84,6 +86,15 @@ fun SearchSuggestionsPanel(
 
     val hasRecentSearches = suggestions.any { it.source == SuggestionSource.RECENT_SEARCH }
     var confirmClearAll by remember { mutableStateOf(false) }
+
+    fun setConfirmClearAll(show: Boolean) {
+        confirmClearAll = show
+        onConfirmDialogVisibilityChanged(show)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onConfirmDialogVisibilityChanged(false) }
+    }
 
     Surface(
         modifier = modifier
@@ -176,7 +187,7 @@ fun SearchSuggestionsPanel(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         TextButton(
-                            onClick = { confirmClearAll = true },
+                            onClick = { setConfirmClearAll(true) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text("Clear All", style = MaterialTheme.typography.labelMedium)
@@ -243,7 +254,7 @@ fun SearchSuggestionsPanel(
 
     if (confirmClearAll) {
         AlertDialog(
-            onDismissRequest = { confirmClearAll = false },
+            onDismissRequest = { setConfirmClearAll(false) },
             title = { Text("Clear Recent Searches?") },
             text = {
                 Text("This will remove all saved recent search suggestions. Your bookmarks and browsing history will remain unchanged.")
@@ -251,7 +262,7 @@ fun SearchSuggestionsPanel(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        confirmClearAll = false
+                        setConfirmClearAll(false)
                         onClearAllRecentSearches()
                     }
                 ) {
@@ -259,7 +270,7 @@ fun SearchSuggestionsPanel(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClearAll = false }) {
+                TextButton(onClick = { setConfirmClearAll(false) }) {
                     Text("Cancel")
                 }
             }

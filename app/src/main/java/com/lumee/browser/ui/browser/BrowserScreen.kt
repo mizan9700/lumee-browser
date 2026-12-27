@@ -1,7 +1,10 @@
 package com.lumee.browser.ui.browser
 
 import android.animation.ValueAnimator
+import android.content.Context
 import android.graphics.Bitmap
+import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -49,6 +52,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -58,12 +62,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -72,6 +79,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lumee.browser.ui.theme.PrivateAccent
+import com.lumee.browser.browser.BackNavigationCoordinator
 import com.lumee.browser.browser.VisualSearchUploadSession
 import com.lumee.browser.data.local.db.entities.ShortcutEntity
 import com.lumee.browser.data.model.AddressSuggestion
@@ -155,7 +163,9 @@ fun BrowserScreen(
     onSaveEditedShortcut: (Long, String, String) -> Unit,
     onConfirmDeleteShortcut: () -> Unit,
     onDismissShortcutDialogs: () -> Unit,
-    onMoveShortcut: (Int, Int) -> Unit
+    onMoveShortcut: (Int, Int) -> Unit,
+    onLocalOverlayVisibilityChanged: (Boolean) -> Unit = {},
+    onSearchModeCanceledByBack: () -> Unit = {}
 ) {
     var urlSelection by remember { mutableStateOf(TextRange(0)) }
     val urlTextFieldValue = remember(addressQuery, urlSelection) {
@@ -166,6 +176,8 @@ fun BrowserScreen(
 
     var highlightedSuggestionIndex by remember(suggestions) { mutableIntStateOf(-1) }
     var showSecuritySheet by remember { mutableStateOf(false) }
+    var isSuggestionDialogOpen by remember { mutableStateOf(false) }
+    var imeWasVisibleInSearchMode by remember { mutableStateOf(false) }
 
     var pullFraction by remember { mutableFloatStateOf(0f) }
     var isPulling by remember { mutableStateOf(false) }
@@ -174,9 +186,18 @@ fun BrowserScreen(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
+    val rootView = LocalView.current
 
     val density = LocalDensity.current
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+
+    val hasLocalOverlay = showSecuritySheet || isSuggestionDialogOpen
+    LaunchedEffect(hasLocalOverlay) {
+        onLocalOverlayVisibilityChanged(hasLocalOverlay)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onLocalOverlayVisibilityChanged(false) }
+    }
 
     // Stop active Pull-to-Refresh spinner once page finishes loading, errors out, or tab changes
     LaunchedEffect(activeTab.id, activeTab.isHomePage) {
@@ -223,24 +244,54 @@ fun BrowserScreen(
         onEnterSearchMode(seed)
     }
 
-    fun dismissSearchAndKeyboard() {
-        keyboardController?.hide()
-        focusManager.clearFocus()
+    fun dismissSearchAndKeyboard(fromBack: Boolean = false) {
+        if (fromBack) {
+            onSearchModeCanceledByBack()
+        }
+        imeWasVisibleInSearchMode = false
+        hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
         onExitSearchMode()
     }
 
     fun submitAndDismiss(text: String) {
-        keyboardController?.hide()
-        focusManager.clearFocus()
+        imeWasVisibleInSearchMode = false
+        hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
         onSubmitAddress(text)
     }
 
     LaunchedEffect(isSearchMode) {
         if (isSearchMode) {
+            imeWasVisibleInSearchMode = isImeVisible
             focusRequester.requestFocus()
             keyboardController?.show()
         } else {
+            imeWasVisibleInSearchMode = false
+            isSuggestionDialogOpen = false
             highlightedSuggestionIndex = -1
+        }
+    }
+
+    val blockingOverlayForIme = isMenuOpen || hasActivePrompt || hasLocalOverlay
+    LaunchedEffect(isSearchMode, isImeVisible, blockingOverlayForIme) {
+        if (!isSearchMode) {
+            imeWasVisibleInSearchMode = false
+            return@LaunchedEffect
+        }
+        if (blockingOverlayForIme) {
+            imeWasVisibleInSearchMode = false
+            return@LaunchedEffect
+        }
+        if (isImeVisible) {
+            imeWasVisibleInSearchMode = true
+        } else if (
+            BackNavigationCoordinator.shouldExitSearchModeOnImeHidden(
+                isSearchMode = isSearchMode,
+                imeWasVisibleInSearchMode = imeWasVisibleInSearchMode,
+                isImeVisible = isImeVisible,
+                hasBlockingOverlay = blockingOverlayForIme
+            )
+        ) {
+            dismissSearchAndKeyboard(fromBack = true)
         }
     }
 
@@ -268,8 +319,8 @@ fun BrowserScreen(
             containerColor = barContainerColor,
             contentColor = barContentColor,
             onAiAssistantClick = {
-                keyboardController?.hide()
-                focusManager.clearFocus()
+                imeWasVisibleInSearchMode = false
+                hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
                 onAiAssistantClick()
             },
             onBeginEdit = { startSearch() },
@@ -289,7 +340,7 @@ fun BrowserScreen(
                 urlSelection = TextRange(0)
                 onClearAddressQuery()
             },
-            onCancelEdit = { dismissSearchAndKeyboard() },
+            onCancelEdit = { dismissSearchAndKeyboard(fromBack = true) },
             onArrowDown = {
                 if (suggestions.isNotEmpty()) {
                     highlightedSuggestionIndex = (highlightedSuggestionIndex + 1).coerceAtMost(suggestions.lastIndex)
@@ -305,12 +356,13 @@ fun BrowserScreen(
             },
             onSecurityClick = { showSecuritySheet = true },
             onVisualSearchClick = {
-                keyboardController?.hide()
-                focusManager.clearFocus()
+                imeWasVisibleInSearchMode = false
+                hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
                 onVisualSearchClick()
             },
             onOpenMenu = {
-                keyboardController?.hide()
+                imeWasVisibleInSearchMode = false
+                hideSoftInputAndClearFocus(rootView, focusManager, keyboardController)
                 onOpenMenu()
             }
         )
@@ -379,6 +431,7 @@ fun BrowserScreen(
                     },
                     onDeleteRecentSearch = onDeleteRecentSearch,
                     onClearAllRecentSearches = onClearAllRecentSearches,
+                    onConfirmDialogVisibilityChanged = { isSuggestionDialogOpen = it },
                     onSubmitQuery = { query -> submitAndDismiss(query) }
                 )
             } else if (activeTab.isHomePage) {
@@ -695,4 +748,15 @@ private fun SecurityInfoBottomSheet(
             }
         }
     }
+}
+
+internal fun hideSoftInputAndClearFocus(
+    view: View,
+    focusManager: FocusManager,
+    keyboardController: SoftwareKeyboardController?
+) {
+    focusManager.clearFocus(force = true)
+    keyboardController?.hide()
+    val imm = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+    imm?.hideSoftInputFromWindow(view.windowToken, 0)
 }

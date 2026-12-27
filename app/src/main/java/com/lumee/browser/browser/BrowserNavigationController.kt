@@ -139,6 +139,13 @@ class BrowserNavigationController @Inject constructor(
         tabManager.updateTab(tabId) { it.copy(isFullScreen = false) }
     }
 
+    fun hasSameModeLiveParentTab(tabId: String): Boolean {
+        val active = tabManager.getTab(tabId) ?: return false
+        val parentId = active.parentTabId ?: return false
+        val parent = tabManager.getTab(parentId) ?: return false
+        return parent.isPrivate == active.isPrivate
+    }
+
     fun handleAndroidBackPressed(): Boolean {
         if (promptBus.activePrompt.value != null) {
             promptBus.dismissPrompt()
@@ -149,22 +156,35 @@ class BrowserNavigationController @Inject constructor(
             return true
         }
         val active = tabManager.getActiveTab() ?: return false
-        if (active.isFullScreen) {
-            exitFullScreen(active.id)
-            return true
-        }
-        if (!active.isHomePage) {
-            if (active.canGoBack) {
+        val action = BackNavigationCoordinator.resolve(
+            BackNavigationState(
+                hasActiveDialogOrSheet = false,
+                isAddressBarEditing = false,
+                isCurrentRouteBrowser = true,
+                isFullScreen = active.isFullScreen,
+                isHomePage = active.isHomePage,
+                canGoBackInWebViewHistory = active.canGoBack,
+                hasLiveParentTab = hasSameModeLiveParentTab(active.id)
+            )
+        )
+        return when (action) {
+            BackNavigationAction.EXIT_FULLSCREEN -> {
+                exitFullScreen(active.id)
+                true
+            }
+            BackNavigationAction.NAVIGATE_WEB_BACK -> {
                 goBack(active.id)
-                return true
+                true
             }
-            if (active.parentTabId != null && tabManager.getTab(active.parentTabId) != null) {
+            BackNavigationAction.CLOSE_CHILD_TAB -> {
                 tabManager.closeTab(active.id)
-                return true
+                true
             }
-            goHome(active.id)
-            return true
+            BackNavigationAction.GO_TO_LUMEE_HOME -> {
+                goHome(active.id)
+                true
+            }
+            else -> false
         }
-        return false
     }
 }

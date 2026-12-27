@@ -55,6 +55,7 @@ import com.lumee.browser.ui.theme.LumeeTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -1015,5 +1016,98 @@ class LumeeUiAndDatabaseTest {
         db.historyDao().insert(HistoryEntity(title = "Example", url = "https://example.com", visitedAt = 1000L))
         db.tabDao().replaceAll(listOf(TabEntity(id = "tab-1", url = "https://example.com", title = "Example", isActive = true)))
         assertEquals(1, db.tabDao().getAllTabs().size)
+    }
+
+    @Test
+    fun addressBarSearchModeExitsAndRestoresViewInSingleAction() {
+        var inSearchMode by mutableStateOf(true)
+        var backCancelCount = 0
+        val webTab = BrowserTab(
+            id = "w1",
+            url = "https://example.com",
+            title = "Example",
+            isHomePage = false,
+            canGoBack = true
+        )
+
+        composeTestRule.setContent {
+            LumeeTheme(themeMode = ThemeMode.GREY) {
+                BrowserScreen(
+                    settings = BrowserSettings(themeMode = ThemeMode.GREY, compactToolbar = true),
+                    tabs = listOf(webTab),
+                    activeTab = webTab,
+                    isBookmarked = false,
+                    shortcuts = emptyList(),
+                    shortcutEditorState = ShortcutEditorState(),
+                    isSearchMode = inSearchMode,
+                    addressQuery = "kotlin",
+                    suggestions = listOf(
+                        AddressSuggestion(
+                            title = "kotlinlang.org",
+                            url = "https://kotlinlang.org",
+                            source = SuggestionSource.BOOKMARK,
+                            navigationInput = "https://kotlinlang.org"
+                        )
+                    ),
+                    isLoadingRemoteSuggestions = false,
+                    isVoiceSearchAvailable = false,
+                    isMenuOpen = false,
+                    hasActivePrompt = false,
+                    isScrollToolbarVisible = true,
+                    isSearchPickerExpanded = false,
+                    sessionProvider = { null },
+                    onCapturePreview = { _, _ -> },
+                    onEnsureToolbarVisible = {},
+                    onEnterSearchMode = { inSearchMode = true },
+                    onExitSearchMode = { inSearchMode = false },
+                    onAddressQueryChanged = {},
+                    onClearAddressQuery = {},
+                    onSubmitAddress = {},
+                    onAiAssistantClick = {},
+                    onVoiceSearchClick = {},
+                    onGoBack = {},
+                    onGoForward = {},
+                    onReload = {},
+                    onStopLoading = {},
+                    onGoHome = {},
+                    onOpenUrl = {},
+                    onOpenNewTab = {},
+                    onOpenPrivateTab = {},
+                    onToggleBookmark = {},
+                    onToggleDesktopMode = {},
+                    onChangeZoom = {},
+                    onShareUrl = { _, _ -> },
+                    onCopyUrl = {},
+                    onOpenTabs = {},
+                    onOpenBookmarks = {},
+                    onOpenHistory = {},
+                    onOpenDownloads = {},
+                    onOpenSettings = {},
+                    onOpenFrequentlyVisited = {},
+                    onOpenRecentlyVisited = {},
+                    onOpenMenu = {},
+                    onDismissMenu = {},
+                    onToggleMenuSearchPicker = {},
+                    onSelectSearchEngine = {},
+                    onOpenAddShortcut = {},
+                    onOpenEditShortcut = {},
+                    onRequestDeleteShortcut = {},
+                    onSaveNewShortcut = { _, _ -> },
+                    onSaveEditedShortcut = { _, _, _ -> },
+                    onConfirmDeleteShortcut = {},
+                    onDismissShortcutDialogs = {},
+                    onMoveShortcut = { _, _ -> },
+                    onSearchModeCanceledByBack = { backCancelCount++ }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("kotlinlang.org").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Exit search mode").performClick()
+        composeTestRule.waitForIdle()
+
+        assertFalse(inSearchMode)
+        assertEquals(1, backCancelCount)
+        composeTestRule.onNodeWithText("example.com").assertIsDisplayed()
     }
 }

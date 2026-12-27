@@ -597,6 +597,11 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch { settingsRepo.setPageZoomPercent(percent) }
     }
 
+    fun hasLiveParentTabForActive(): Boolean {
+        val active = activeTab.value ?: return false
+        return navigationController.hasSameModeLiveParentTab(active.id)
+    }
+
     fun handleAndroidBackPressed(): Boolean {
         if (_isSearchMode.value) {
             exitSearchMode()
